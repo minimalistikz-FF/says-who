@@ -130,14 +130,12 @@ Every link that was there and is gone is a finding. No thresholds in watts, no n
 
 ## How it fits into Home Assistant
 
-```mermaid
-flowchart LR
-    A[Your devices] --> B[(History that<br>Home Assistant<br>already keeps)]
-    B -- every night,<br>read only --> C[Says Who<br>in a process of its own]
-    C --> D[A page in the sidebar]
-    C --> E[Repairs]
-    C --> F[Sensors and a button<br>for your automations]
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/fits-dark.svg">
+    <img src="docs/images/fits-light.svg" width="880" alt="Your devices are in the history that Home Assistant keeps. Every night Says Who reads it, in its own process, and answers in three places: a page in the sidebar, the repairs, and sensors for your automations.">
+  </picture>
+</p>
 
 - **It is a normal integration.** You add it from *Settings → Devices & services*. Three settings, all with a good default: how much history, at what time, and whether to use the repairs.
 - **It reads the recorder**: SQLite, MariaDB or PostgreSQL. The database is opened to read, never to write.

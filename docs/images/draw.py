@@ -181,6 +181,9 @@ ICONS = {
     "door": "M13 5h22a2 2 0 0 1 2 2v36H11V7a2 2 0 0 1 2-2zM30 25h.1M5 43h38",
     "oven": "M11 6h26a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM15 20h18v14H15zM15 13h.1M21 13h.1M33 13h-5",
     "volts": "M27 5L12 27h11l-3 16 16-23H25z",
+    "page": "M8 8h32a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM17 8v32M24 17h11M24 24h11M24 31h6",
+    "wrench": "M41 14a11 11 0 0 1-15 12L13.500 39.500a3.500 3.500 0 0 1-5-5L22 21A11 11 0 0 1 34 7l-6 6.500 1.500 5 5 1.500z",
+    "bolt": "M10 24a14 14 0 1 0 28 0a14 14 0 1 0-28 0M24 16v8l6 4M24 5V10M24 38v5M5 24h5M38 24h5",
     "smoke": "M7 24a17 17 0 1 0 34 0a17 17 0 1 0-34 0M19 24a5 5 0 1 0 10 0a5 5 0 1 0-10 0M14 18a12 12 0 0 1 20 0M14 30a12 12 0 0 0 20 0",
 }
 MARKS = {"ok": "M-6 0l4 5 8-10", "warn": "M0-7V1M0 7h.1", "fault": "M-5-5l10 10m0-10l-10 10"}
@@ -194,7 +197,7 @@ def disc(x, y, what, name, state="", r=41):
     out += f'<g transform="translate({x - 24} {y - 24})"><path d="{ICONS[what]}" class="{line}" stroke-width="3.2"/></g>' if what else letters("?", x, y + 17, 34, "middle")
     if state in MARKS:
         out += f'<circle cx="{x + 31}" cy="{y + 29}" r="15" fill="#fff" stroke="#000" stroke-width="3"/><g transform="translate({x + 31} {y + 29})"><path d="{MARKS[state]}" class="warn" stroke-width="3.6"/></g>'
-    return out + letters(name, x, y + r + 27, 14, "middle")
+    return out + (letters(name, x, y + r + 27, 14, "middle") if name else "")
 
 
 def talk(first, second, state):
@@ -225,6 +228,35 @@ def cast():
     return "Eight devices and who can tell. " + alt.replace("Nobody: Says who?", "Says who? Nobody can tell."), "".join(f'<g transform="translate({20 + 600 * (i % 2)} {14 + 250 * (i // 2)})">{talk(*q)}</g>' for i, q in enumerate(talks))
 
 
+def arrow(points):
+    """From the first point to the last, with a tip that looks where it goes: always to the right."""
+    x, y = points[-1]
+    return f'<path d="M{"L".join(f"{a} {b}" for a, b in points)}" class="line"/><path d="M{x - 13} {y - 11}L{x} {y}L{x - 13} {y + 11}" class="line"/>'
+
+
+def fits():
+    """Where it lives: it reads the history, and answers in three places of Home Assistant."""
+    middle = 196
+    devices = "".join(disc(x, y, what, "") for x, y, what in ((62, 144, "light"), (166, 144, "climate"), (62, 248, "eye"), (166, 248, "plug")))
+    x, w, top, low, deep = 392, 88, 108, 284, 24
+    side = f"A{w} {deep} 0 0 "
+    history = (
+        f'<path d="M{x - w} {top}V{low}{side}0 {x + w} {low}V{top}" class="paper"/><ellipse cx="{x}" cy="{top}" rx="{w}" ry="{deep}" class="shade"/>'
+        + "".join(f'<path d="M{x - w} {y}{side}0 {x + w} {y}" class="line"/>' for y in (top + 59, top + 118))
+    )
+    places = (("page", ["A page in", "the sidebar"], 66), ("wrench", ["The repairs"], middle), ("bolt", ["Sensors for", "automations"], 326))
+    icon = field(64, 64, 14) + mark().replace('class="paper"', 'fill="#fff" stroke="#000"').replace('class="ink"', 'fill="#000"')  # the same in both themes
+    out = "".join(disc(980, y, what, "") + "".join(letters(q, 1038, y + 8 + (i - (len(words) - 1) / 2) * 27, 20) for i, q in enumerate(words)) for what, words, y in places)
+    name = lambda x, *words: "".join(letters(q, x, 348 + 27 * i, 20, "middle") for i, q in enumerate(words))  # noqa: E731
+    body = (
+        devices + name(114, "Your devices") + arrow([(224, middle), (288, middle)]) + history + name(x, "The history that", "Home Assistant keeps")
+        + arrow([(496, middle), (642, middle)]) + letters("every night", 566, middle - 20, 18, "middle") + letters("read only", 566, middle + 34, 18, "middle")
+        + group(752 - 32 * 2.75, middle - 32 * 2.75, 2.75, icon) + name(752, "Says Who", "in its own process")
+        + arrow([(856, middle), (890, middle), (890, 66), (924, 66)]) + arrow([(856, middle), (924, middle)]) + arrow([(890, middle), (890, 326), (924, 326)]) + out
+    )
+    return "Your devices are in the history that Home Assistant keeps. Every night Says Who reads it, in its own process, and answers in three places: a page in the sidebar, the repairs, and sensors for your automations", body
+
+
 def social():
     """The preview for links, 1280 by 640. It is turned into social.png with a browser."""
     return (
@@ -234,6 +266,10 @@ def social():
         + meter(800, 330, -66, letters("0 W", 800, 520, 27, "middle"))
         + says(["I saw", "nothing."], 1050, 428, 30, "l", (906, 494))
     )
+
+
+def field(w, h, corner):
+    return f'<rect width="{w}" height="{h}" rx="{corner}" fill="{FIELD}"/>'
 
 
 def mark():
@@ -249,10 +285,6 @@ def save(name, w, h, title, style, body):
     Path(__file__).with_name(name).write_bytes(svg.encode())
 
 
-def field(w, h, corner):
-    return f'<rect width="{w}" height="{h}" rx="{corner}" fill="{FIELD}"/>'
-
-
 title, body = hero()
 save("hero.svg", 1200, 600, title, ".before{opacity:0}" + STYLE.format(**POSTER, motion=STORY), field(1200, 600, 28) + body)
 title, body = sheet()
@@ -261,6 +293,9 @@ for theme, colours in THEMES.items():
 title, body = cast()
 for theme, colours in THEMES.items():
     save(f"who-{theme}.svg", 1200, 1000, title, STYLE.format(**colours, motion=""), body)
+title, body = fits()
+for theme, colours in THEMES.items():
+    save(f"fits-{theme}.svg", 1200, 400, title, STYLE.format(**colours, motion=""), body)
 save("icon.svg", 64, 64, "Says Who", STYLE.format(**POSTER, motion=""), field(64, 64, 14) + mark())
 save("social.svg", 1280, 640, "Every device needs a witness", STYLE.format(**POSTER, motion=""), field(1280, 640, 0) + social())
 
