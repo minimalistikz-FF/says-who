@@ -61,7 +61,7 @@ def main(demo=None):
         home = House.ask(run, registries(a.home), a.days, any(c[1] == "last_reported_ts" for c in run("pragma table_info(states)")))
     else:
         home = House.read(a.home)
-    d = diagnose(home)
+    d = dict(diagnose(home), zone=home.zone)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(report.html(d))
     if a.json:

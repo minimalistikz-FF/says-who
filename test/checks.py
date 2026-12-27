@@ -3,16 +3,20 @@ in the second:
 
     python test/checks.py
 """
+import contextlib
+import io
 import json
 import re
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "custom_components/says_who"), str(ROOT / "test")]
-from engine import checks, diagnose, words  # noqa: E402
+from engine import checks, cli, diagnose, export, house, words  # noqa: E402
 from fake_house import DAY, FakeHouse  # noqa: E402
 
 HOUR = 3600.0
@@ -168,6 +172,23 @@ def judge(wrong, sentences):
     return expected, said, [r["values"]["error"] for r in d["findings"] if r["state"] == "error"]
 
 
+def abroad():
+    """A home keeps its own hours, also when a computer that lives elsewhere reads it: from its folder, and from the file of export.py."""
+    f, told, own = FakeHouse(5, (), days=8, rich=False, language="en", meter=True, now=time.time() - 60), [], sys.argv
+    with tempfile.TemporaryDirectory() as d:
+        f.write(d, "Asia/Tokyo")
+        with open(d + "/home.says", "wb") as out:
+            export.export(d, out)
+        for source in (d, d + "/home.says"):
+            house.set_zone("Europe/Amsterdam")
+            sys.argv = ["says_who", source, "--out", d + "/page.html", "--json", d + "/page.json"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli.main()
+            told.append((json.loads(Path(d, "page.json").read_text(encoding="utf-8"))["zone"], house.local(0).hour))
+    sys.argv = own
+    return told == [("Asia/Tokyo", 9)] * 2, told
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     good, sentences = True, example()
@@ -179,10 +200,12 @@ def main():
     more = [q for q in healthy if q[1] in ("fault", "warning")]
     print("in the healthy home: %s" % ([healthy[q]["title"] for q in more] or "no alarm"))
     tried = {q[0] for q in expected} | {"broken_link", "never_seen", "weaker", "wrong_room", "meters", "line", "faults", "stuck_relay"}  # the second group is for trial.py
+    at_home, told = abroad()
+    print("%s the hours are those of the home, wherever it is read%s" % (("ok   ", "") if at_home else ("FAIL ", " %s" % told)))
     print("checks without a test: %s" % ([c for c, _ in checks.CHECKS if c not in tried] or "none"))
     for e in broken + crashed:
         print("CRASHED", e)
-    sys.exit(not good or bool(more or broken or crashed))
+    sys.exit(not (good and at_home) or bool(more or broken or crashed))
 
 
 if __name__ == "__main__":

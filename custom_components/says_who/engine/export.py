@@ -5,7 +5,7 @@
 
 The database is opened read-only. People, phones, positions, cameras, calendars and messages are never read (NEVER, NEVER_FROM).
 
-The file: a first line of JSON with entities, devices, areas and the settings of the Energy dashboard, then one line for each state,
+The file: a first line of JSON with entities, devices, areas, time zone and the settings of the Energy dashboard, then one line for each state,
 "index;time;state". Lights, covers and thermostats carry the attributes that are needed: "opening~35", "heat~heating~21.5". When a sensor
 kept sending the same value the time is "start+seconds": this tells a value that does not change from a sensor that went silent.
 """
@@ -23,7 +23,7 @@ ATTRIBUTES = {"cover": ("current_position",), "climate": ("hvac_action", "curren
 
 
 def registries(folder):
-    """Entities, devices, areas and the settings of the Energy dashboard, as Home Assistant keeps them in its folder."""
+    """Entities, devices, areas, time zone and the settings of the Energy dashboard, as Home Assistant keeps them in its folder."""
     def read(name):
         try:
             with open(os.path.join(folder, ".storage", name), encoding="utf-8") as f:
@@ -31,7 +31,8 @@ def registries(folder):
         except (OSError, KeyError, ValueError):
             return {}
     d = read("core.device_registry")
-    return {"entities": read("core.entity_registry").get("entities", []), "devices": d.get("devices", []) + d.get("child_devices", []), "areas": read("core.area_registry").get("areas", []), "energy": read("energy")}
+    return {"entities": read("core.entity_registry").get("entities", []), "devices": d.get("devices", []) + d.get("child_devices", []), "areas": read("core.area_registry").get("areas", []), "energy": read("energy"),
+            "zone": read("core.config").get("time_zone")}
 
 
 def describe(run, home):
@@ -90,7 +91,7 @@ def export(folder, out, days=30):
     entities, numbers = describe(run, home)
     since = time.time() - days * 86400
     with gzip.GzipFile(fileobj=out, mode="wb", compresslevel=5, mtime=0) as z:
-        z.write((json.dumps({"version": 1, "entities": entities, "energy": home["energy"]}, ensure_ascii=False) + "\n").encode())
+        z.write((json.dumps({"version": 1, "entities": entities, "energy": home["energy"], "zone": home["zone"]}, ensure_ascii=False) + "\n").encode())
         for i, (mid, e) in enumerate(zip(numbers, entities)):
             lines = ["%d;%.1f%s;%s" % (i, t, "+%d" % dt if dt > 60 else "", s) for t, dt, s in states(run, mid, e["id"], since, reported)]
             if lines:

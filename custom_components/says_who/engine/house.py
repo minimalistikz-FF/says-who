@@ -16,8 +16,11 @@ ZONE = [None]  # the time zone of the home; None is that of the computer
 
 
 class House:
-    def __init__(self, entities, series, energy=None):
-        """`series`: entity id → (times, states) or (times, states, last time each state was confirmed)."""
+    def __init__(self, entities, series, energy=None, zone=None):
+        """`series`: entity id → (times, states) or (times, states, last time each state was confirmed). `zone`: the hours of the home, if this computer may live elsewhere."""
+        self.zone = zone
+        if zone:
+            set_zone(zone)
         self.entities = {e["id"]: e for e in entities}
         self.energy = energy or {}
         self._series, self._num, self._per = {e: v[:2] for e, v in series.items() if len(v[0])}, {}, {}
@@ -50,7 +53,7 @@ class House:
                 v[0].append(float(t))
                 v[1].append(sys.intern(s.decode()))
                 v[2].append(float(t) + float(more or 0))
-        return cls(head["entities"], {head["entities"][int(i)]["id"]: (np.array(t), np.array(s, object), np.array(c)) for i, (t, s, c) in rows.items()}, head.get("energy"))
+        return cls(head["entities"], {head["entities"][int(i)]["id"]: (np.array(t), np.array(s, object), np.array(c)) for i, (t, s, c) in rows.items()}, head.get("energy"), head.get("zone"))
 
     @classmethod
     def ask(cls, run, home, days=30, reported=True):
@@ -62,7 +65,7 @@ class House:
             if rows:
                 t, c, s = zip(*rows)
                 series[e["id"]] = np.array(t), np.array(s, object), np.array(c)
-        return cls(entities, series, home.get("energy"))
+        return cls(entities, series, home.get("energy"), home.get("zone"))
 
     def _same_thing(self):
         """The same object seen twice: the only channel of a device, or a second integration ("Plug" and "Plug Matter")."""

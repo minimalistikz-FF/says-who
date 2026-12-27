@@ -482,7 +482,7 @@ class FakeHouse:
         from engine.house import House
         return House([dict(e) for e in self.entities], {e: s for e, s in self.series.items() if len(s[0])}, self.energy)
 
-    def write(self, folder):
+    def write(self, folder, zone="Europe/Amsterdam"):
         """The same home as a real configuration folder of Home Assistant: its database and its registries."""
         os.makedirs(os.path.join(folder, ".storage"), exist_ok=True)
         path = os.path.join(folder, "home-assistant_v2.db")
@@ -508,7 +508,7 @@ class FakeHouse:
         devices = {e["device"]: dict(id=e["device"], name=e["device_name"], name_by_user=None, area_id=areas.get(e["area"]), entry_type=None, via_device_id=None) for e in self.entities}
         for name, d in {"core.entity_registry": {"entities": [dict(entity_id=e["id"], device_id=e["device"], platform=e["platform"], area_id=None, disabled_by=None, entity_category=e["category"], device_class=None,
                                                                   original_device_class=e["class"]) for e in self.entities]},
-                        "core.device_registry": {"devices": list(devices.values())}, "core.area_registry": {"areas": [dict(id=i, name=s) for s, i in areas.items()]}, "energy": self.energy}.items():
+                        "core.device_registry": {"devices": list(devices.values())}, "core.area_registry": {"areas": [dict(id=i, name=s) for s, i in areas.items()]}, "energy": self.energy, "core.config": {"time_zone": zone}}.items():
             with open(os.path.join(folder, ".storage", name), "w", encoding="utf-8") as f:
                 json.dump({"data": d}, f)
 
