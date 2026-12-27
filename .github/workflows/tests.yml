@@ -1,0 +1,85 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine, Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install numpy
+      - run: python test/checks.py
+      - run: python says_who.py --demo --json demo.json
+      - run: python test/trial.py healthy --homes 15 --from 100000
+      - run: python test/trial.py faulty --homes 19 --from 100000
+
+  home-assistant:
+    name: Home Assistant ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["2024.10", stable]
+    steps:
+      - uses: actions/checkout@v7
+      - run: >-
+          docker run --rm --init --network none -v "$PWD:/w:ro"
+          --entrypoint python3 ghcr.io/home-assistant/home-assistant:${{ matrix.version }}
+          /w/test/integration.py
+
+  database:
+    name: Home Assistant with ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: MariaDB
+            image: mariadb:lts
+            url: mysql://root:test@database/ha?charset=utf8mb4
+            ready: mariadb-admin ping -h 127.0.0.1 -ptest
+            env: -e MARIADB_ROOT_PASSWORD=test -e MARIADB_DATABASE=ha
+          - name: PostgreSQL
+            image: postgres:17-alpine
+            url: postgresql://postgres:test@database/ha
+            ready: pg_isready -h 127.0.0.1 -U postgres
+            env: -e POSTGRES_PASSWORD=test -e POSTGRES_DB=ha
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker network create --internal home
+      - run: docker run -d --name database --network home ${{ matrix.env }} ${{ matrix.image }}
+      - run: timeout 120 sh -c 'until docker exec database ${{ matrix.ready }}; do sleep 2; done; sleep 5'
+      - run: >-
+          docker run --rm --init --network home -e "DB_URL=${{ matrix.url }}" -v "$PWD:/w:ro"
+          --entrypoint python3 ghcr.io/home-assistant/home-assistant:stable
+          /w/test/integration.py
+
+  hassfest:
+    name: Integration, as Home Assistant and HACS want it
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+      - uses: hacs/action@main
+        with:
+          category: integration
+          ignore: brands

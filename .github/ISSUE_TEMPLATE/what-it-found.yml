@@ -1,0 +1,46 @@
+name: What it found
+description: Tell us what it found in your home, above all if it was wrong
+title: "In my home: "
+labels: [report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. One minute is enough, and a mistake is the most useful thing you can report.
+        Please leave out names and addresses. The numbers are enough.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Was it right?
+      options:
+        - It found something really broken
+        - It found something wrong in the settings (a room, a calibration)
+        - It said that something was broken, and it was not
+        - Something was broken, and it did not say it
+        - It did not start, or it gave an error
+        - A bit of everything
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: What did it say, and what was the truth?
+      placeholder: "It said that a blind had left no trace for 9 days. The strap was broken."
+    validations:
+      required: true
+  - type: input
+    id: meter
+    attributes:
+      label: Your meter for the whole home, if you have one
+      description: Which one, and how often it reports
+      placeholder: Shelly Pro 3EM, every 10 seconds
+  - type: input
+    id: version
+    attributes:
+      label: Home Assistant version, and database if it is not the default one
+      placeholder: 2026.12.3
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: "Settings, Devices & services, Says Who, the three dots, Download diagnostics. Drag the file here. It has numbers and codes, no names of rooms, devices or entities."

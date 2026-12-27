@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img"><title>Says Who</title><style>
+.ink{fill:#000}.paper{fill:#fff;stroke:#000}.shade{fill:#e4ddcb;stroke:#000}.tone{fill:#e4ddcb;stroke:none}
+.line{fill:none;stroke:#000}.faint{fill:none;stroke:#000}.amber{fill:#ffb31a;stroke:#000}.red{fill:#d92d20;stroke:#000}.mint{fill:none;stroke:#4fd6a8}.stop{fill:none;stroke:#d92d20}.dot{fill:#4fd6a8;stroke:none}
+.beam{fill:#fff3bf}.white{fill:none;stroke:#fff}.warn{fill:none;stroke:#000}.nobody{fill:none;stroke:#000;stroke-dasharray:2 11}
+@media (prefers-reduced-motion:no-preference){}
+</style><g stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect width="64" height="64" rx="14" fill="#4fd6a8"/><path d="M20 11H44A11 11 0 0 1 55 22V34A11 11 0 0 1 44 45H32L17 56L22 45H20A11 11 0 0 1 9 34V22A11 11 0 0 1 20 11Z" class="paper"/><path d="M16 28Q32 10.1 48 28Q32 45.9 16 28Z" class="paper"/><circle cx="32" cy="28" r="5.3" class="ink"/></g></svg>

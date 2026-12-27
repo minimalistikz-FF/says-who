@@ -1,0 +1,11 @@
+{
+  "entity": {
+    "button": { "run": { "default": "mdi:account-question" } },
+    "sensor": {
+      "broken": { "default": "mdi:alert-octagon-outline" },
+      "to_check": { "default": "mdi:magnify" },
+      "witnessed": { "default": "mdi:account-voice" }
+    }
+  },
+  "services": { "run": { "service": "mdi:account-question" } }
+}

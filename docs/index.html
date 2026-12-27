@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Says Who: every device needs a witness</title>
+<meta name="description" content="Your light says it's on. Says who? An integration for Home Assistant that finds, in the data you already have, who can tell that each device really works, and how long it would take you to know that it broke.">
+<meta name="theme-color" content="#4fd6a8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#143229" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://minimalistikz-ff.github.io/says-who/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://minimalistikz-ff.github.io/says-who/">
+<meta property="og:title" content="Says Who: every device needs a witness">
+<meta property="og:description" content="Your light says it's on. Says who? Break a bulb and see how long it takes to know. For Home Assistant.">
+<meta property="og:image" content="https://minimalistikz-ff.github.io/says-who/images/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Every device needs a witness. A lamp with a broken bulb says I'm on, the electricity meter says I saw nothing.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Says Who",
+  "description": "Gives every device of a smart home an independent witness, found in the data that Home Assistant already records, and says how many days would pass before knowing that it silently broke.",
+  "url": "https://minimalistikz-ff.github.io/says-who/",
+  "image": "https://minimalistikz-ff.github.io/says-who/images/social.png",
+  "codeRepository": "https://github.com/minimalistikz-FF/says-who",
+  "license": "https://github.com/minimalistikz-FF/says-who/blob/main/LICENSE",
+  "programmingLanguage": "Python",
+  "author": {"@type": "Person", "name": "Federico Zornetta", "url": "https://www.zornetta.com"},
+  "datePublished": "2026-12-27",
+  "keywords": "Home Assistant, smart home, silent failure, diagnosis, power meter, light sensor, motion sensor, custom integration"
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="images/icon.svg">
+<link rel="preload" as="font" type="font/woff" href="images/letters.woff" crossorigin>
+<style>
+@font-face{font-family:"Round Pen";src:url(images/letters.woff) format("woff");font-display:swap}
+
+/* The room is lit by the lamp of the page: the script turns .night on and off with it. */
+:root{--room:#4fd6a8;--text:#000;--amber:#ffb31a;--red:#d92d20;--shade:#e4ddcb;--pen:2.5px;--wide:clamp(1240px,76vw,1480px);--edge:clamp(18px,5vw,56px);color-scheme:light}
+:root.night{--room:#143229;--text:#fff;color-scheme:dark}
+@media (min-width:900px){:root{--pen:3.5px}}
+
+*{box-sizing:border-box}
+body{margin:0;overflow-x:clip;background:var(--room);color:var(--text);font:400 clamp(17px,.4vw + 14.5px,20px)/1.55 "Avenir Next",Avenir,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3,.pill,.say,.line,.word,.big,svg text{font-family:"Round Pen","Avenir Next",Avenir,"Segoe UI",Roboto,Arial,sans-serif;font-weight:400}
+h1,h2,h3{margin:0;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(45px,12.9vw,76px)}
+h2{font-size:clamp(34px,5vw,64px)}
+h3{font-size:clamp(24px,2.2vw,30px);line-height:1.15}
+p{margin:0;max-width:34em}
+a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:.09em}
+a:hover{text-decoration-thickness:.16em}
+:focus-visible{outline:3px solid var(--text);outline-offset:4px;border-radius:4px}
+main,footer{max-width:var(--wide);margin:auto;padding-inline:var(--edge)}
+button{font:inherit;color:inherit}
+
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:.35em 1.25em .3em;border:var(--pen) solid var(--text);border-radius:99px;background:none;color:var(--text);font-size:21px;line-height:1.1;text-align:center;text-decoration:none;cursor:pointer}
+.pill:focus-visible{border-radius:99px}
+.pill.full,.pill[aria-pressed=true]{background:var(--text);color:var(--room)}
+.pill:active{translate:0 2px}
+.pills{display:flex;flex-wrap:wrap;gap:12px;margin-top:1.8em}
+
+/* Line art: what is on white paper keeps black lines, what stands in the room follows the light. */
+svg{display:block;overflow:visible}
+.paper,.shade,.black,.amber{stroke:#000;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.paper{fill:#fff}.shade{fill:var(--shade)}.amber{fill:var(--amber)}.black{fill:none}.solid{fill:#000}
+.free{fill:none;stroke:var(--text);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+svg text{fill:var(--text)}.paper~text.on{fill:#000}
+
+.hero{display:grid;gap:26px;padding-block:34px 72px}
+.hero h1{margin-bottom:.32em}
+.demo{width:100%;max-width:470px;margin:auto}
+.scene{position:relative;width:100%;aspect-ratio:640/640}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.lamp{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.beam{fill:#fff3bf;opacity:.0;transition:opacity .25s}
+.lit .beam{opacity:.62}
+.glass{fill:var(--shade);transition:fill .15s}.lit .glass{fill:var(--amber)}
+.crack{opacity:0}.dead .crack{opacity:1}
+.needle{transform-box:view-box;transform-origin:495px 322px;transform:rotate(var(--turn,-52deg));transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.scene .line{position:absolute}
+.scene .lampsays{left:42.5%;top:11.5%}
+.scene .metersays{right:39.5%;top:45.5%;text-align:right}
+.short{display:block}.long{display:none}
+.odd{stroke:var(--red);stroke-width:4;stroke-dasharray:1 9;stroke-linecap:round;fill:none}
+
+.line{position:relative;min-width:0;max-width:min(100%,17em);padding:.5em .85em .44em;border:var(--pen) solid #000;border-radius:1.05em;background:#fff;color:#000;font-size:clamp(21px,2.3vw,27px);line-height:1.18}
+.line::before,.line::after{content:"";position:absolute;background:#000}
+.l::before{right:100%;top:30%;width:26px;height:22px;clip-path:polygon(100% 0,100% 100%,0 50%)}
+.l::after{right:calc(100% - 1px);top:calc(30% + var(--pen)*1.2);width:calc(26px - var(--pen)*2);height:calc(22px - var(--pen)*2.4);background:#fff;clip-path:polygon(100% 0,100% 100%,0 50%)}
+.r::before{left:100%;top:34%;width:26px;height:22px;clip-path:polygon(0 0,0 100%,100% 50%)}
+.r::after{left:calc(100% - 1px);top:calc(34% + var(--pen)*1.2);width:calc(26px - var(--pen)*2);height:calc(22px - var(--pen)*2.4);background:#fff;clip-path:polygon(0 0,0 100%,100% 50%)}
+
+.say{min-height:3.7em;margin:20px 0 14px;font-size:24px;line-height:1.22;text-wrap:balance}
+.demo .pills{margin-top:0}
+
+section{padding-block:clamp(44px,7vw,92px)}
+section>h2+p{margin-top:1.1em}
+
+.steps{display:grid;gap:52px;margin:3em 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;align-content:start;gap:14px;counter-increment:s}
+.steps svg{width:min(100%,330px);height:auto;margin-bottom:8px}
+.steps h3::before{content:counter(s) ". "}
+
+.when{display:grid;gap:28px;margin-top:2.4em}
+.when .pills{margin-top:.7em}
+label{display:block;font-size:1em}
+input[type=range]{width:min(100%,460px);height:44px;margin:6px 0 0;accent-color:var(--text);cursor:pointer}
+.big{font-size:clamp(64px,13vw,150px);line-height:1}
+.why{min-height:4.7em}
+
+.cast{display:grid;gap:52px 90px;margin:3em 0 0;padding:0;list-style:none}
+.cast li{display:grid;gap:14px;align-content:start}
+.pair{display:flex;gap:22px;align-items:flex-start}
+.pair.b{flex-direction:row-reverse}
+.pair .line{margin-top:6px}
+.pair figure{flex:none;display:grid;justify-items:center;gap:7px;width:84px;margin:0;font-size:15px;line-height:1.2;text-align:center}
+.disc.fault{background:var(--red)}.disc.fault svg{stroke:#fff}.disc.fault circle{fill:#fff}.disc.warn{background:var(--amber)}
+.disc.nobody{border-style:dashed;border-color:var(--text);background:none;color:var(--text);font:400 30px/1 "Round Pen",sans-serif}
+.line.nobody{border-style:dashed;border-color:var(--text);background:none;color:var(--text)}.line.nobody::before,.line.nobody::after{display:none}
+
+.checks{display:grid;gap:44px 60px;margin:3em 0 0;padding:0;list-style:none}
+.checks>li{display:flex;gap:20px;align-items:flex-start}
+.checks h3{margin:.25em 0 .5em}
+.checks ul{display:grid;gap:.5em;margin:0;padding:0 0 0 1.1em}
+.disc{display:grid;place-items:center;flex:none;width:64px;height:64px;border:var(--pen) solid #000;border-radius:50%;background:#fff}
+.disc svg{width:58%;height:58%;fill:none;stroke:#000;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+.shot{display:block;margin-top:2.6em;border:var(--pen) solid var(--text);border-radius:20px;overflow:hidden}
+.shot img{display:block;width:100%;height:auto}
+
+dl{display:grid;gap:.35em 40px;margin:2.6em 0 0}
+.word{font-size:clamp(34px,4.6vw,56px);line-height:1.05}
+dd{margin:0 0 1.4em;max-width:33em;font-size:1.12em}
+
+.end{padding-block:clamp(40px,6vw,80px) clamp(56px,8vw,104px)}
+footer{padding-block:0 56px;font-size:16px}
+footer p+p{margin-top:.7em}
+
+@media (min-width:900px){
+  .hero{--title:clamp(76px,min(8vw,14vh),112px);--gap:clamp(28px,5vw,84px);--tall:clamp(420px,min(100svh - 250px,(min(100vw,var(--wide)) - var(--edge)*2 - var(--gap))*.47),760px)}
+  h1{font-size:var(--title)}
+  .hero{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto;gap:0 var(--gap);padding-block:0 56px}
+  .words{align-self:end;padding-top:40px}
+  .cta{align-self:start;padding-bottom:9vh}
+  .demo{grid-area:1/2/3/3;width:var(--tall);max-width:none;margin:0}
+  .say{min-height:2.5em;margin-top:22px;font-size:23px}
+  .steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,4vw,60px)}
+  .when{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:60px}
+  .cast{grid-template-columns:1fr 1fr}
+  .checks{display:block;columns:2;column-gap:60px}
+  .checks>li{break-inside:avoid;margin-bottom:44px}
+  .short{display:none}.long{display:block}
+  dl{grid-template-columns:auto minmax(0,1fr);align-items:baseline}
+}
+@media (prefers-reduced-motion:no-preference){
+  body{transition:background-color .3s,color .12s}
+  .pop{animation:pop .3s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes pop{0%{opacity:0;scale:.8}100%{opacity:1;scale:1}}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<div class="hero">
+  <div class="words">
+    <h1>Every device needs a&nbsp;witness.</h1>
+    <p>A light says it's on, a blind says it's closed, a thermostat says it's heating. It only means that they got the command. Says Who finds, in what Home Assistant already records, who can tell that it really happened. And how long it would take you to know that it broke.</p>
+  </div>
+
+  <div class="demo">
+    <div class="scene" id="scene">
+      <svg viewBox="0 0 640 640" aria-hidden="true">
+        <g class="lamp" id="lamp">
+          <path class="beam" d="M78 172L6 470H294L222 172Z"/>
+          <path class="free long" d="M150 -900V98"/>
+          <path class="free short" d="M150 28V98"/><path class="free short" d="M120 14h60a30 17 0 0 1-60 0Z" style="fill:var(--text)"/>
+          <path class="paper glass" d="M118 172a32 32 0 0 0 64 0Z"/><path class="black crack" d="M141 173l11 11-9 8 9 10"/>
+          <path class="paper" d="M128 98H172L238 172H62Z"/>
+        </g>
+        <g>
+          <rect class="shade" x="407" y="207" width="190" height="236" rx="28"/><rect class="paper" x="400" y="200" width="190" height="236" rx="28"/>
+          <path class="black" d="M425.500 296.700A74 74 0 0 1 564.500 296.700"/>
+          <path class="black" style="stroke-width:3" d="M439.400 301.800L425.500 296.700M449.700 284L438.300 274.400M465.400 270.700L458 257.900M484.700 263.700L482.100 249.100M505.300 263.700L507.900 249.100M524.600 270.700L532 257.900M540.300 284L551.700 274.400M550.600 301.800L564.500 296.700"/>
+          <path class="needle" d="M495 322V267" fill="none" stroke="#d92d20" stroke-width="6" stroke-linecap="round"/><circle class="solid" cx="495" cy="322" r="8"/>
+          <rect class="shade" x="433" y="350" width="124" height="56" rx="10"/><text class="on" id="watts" x="495" y="388" font-size="32" text-anchor="middle">226 W</text>
+        </g>
+        <g font-size="20"><text x="0" y="506">It says</text><text x="0" y="592">The meter sees</text></g>
+        <path class="odd" id="odd"/><path class="free" id="says"/><path class="free" id="sees"/>
+      </svg>
+      <span class="line l lampsays" id="lampsays">I'm on.</span>
+      <span class="line r metersays" id="metersays">I felt 14&nbsp;watts.</span>
+    </div>
+    <p class="say" id="say" aria-live="polite">This page is lit by that lamp. Switch it.</p>
+    <div class="pills">
+      <button class="pill full" id="switch" type="button">Switch it</button>
+      <button class="pill" id="break" type="button">Break the bulb</button>
+    </div>
+  </div>
+
+  <div class="cta pills">
+    <a class="pill full" href="https://github.com/minimalistikz-FF/says-who/blob/main/docs/install.md">Install it</a>
+    <a class="pill" href="https://github.com/minimalistikz-FF/says-who">Star it on GitHub</a>
+  </div>
+</div>
+
+<section>
+  <h2>Not only lights</h2>
+  <p>Whatever a device says, something else in the home may have noticed. These talks happen every day, and nobody listens.</p>
+  <ul class="cast">
+    <li>
+      <div class="pair"><figure><span class="disc ok" data-i="cover"></span><figcaption>Blind</figcaption></figure><span class="line l">I'm closing.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="meter"></span><figcaption>Main meter</figcaption></figure><span class="line r">I felt its motor, 140&nbsp;watts.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc ok" data-i="climate"></span><figcaption>Heating</figcaption></figure><span class="line l">I'm heating.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="air"></span><figcaption>Thermometer</figcaption></figure><span class="line r">The room got warmer.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc fault" data-i="fridge"></span><figcaption>Freezer</figcaption></figure><span class="line l">I'm on.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="switch"></span><figcaption>Its plug</figcaption></figure><span class="line r">It has not started for 14&nbsp;hours.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc fault" data-i="eye"></span><figcaption>Motion sensor</figcaption></figure><span class="line l">I see nobody.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="light"></span><figcaption>Light</figcaption></figure><span class="line r">Somebody just switched me&nbsp;on.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc warn" data-i="switch"></span><figcaption>Smart plug</figcaption></figure><span class="line l">That was 100 watts.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="meter"></span><figcaption>Main meter</figcaption></figure><span class="line r">I felt 181.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc warn" data-i="oven"></span><figcaption>Oven</figcaption></figure><span class="line l">I'm on.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="volts"></span><figcaption>Voltmeter</figcaption></figure><span class="line r">And I fell by 12&nbsp;volts.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc ok" data-i="lock"></span><figcaption>Lock</figcaption></figure><span class="line l">I'm open.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="door"></span><figcaption>Door</figcaption></figure><span class="line r">Then I opened.</span></div>
+    </li>
+    <li>
+      <div class="pair"><figure><span class="disc ok" data-i="smoke"></span><figcaption>Smoke alarm</figcaption></figure><span class="line l">I'm fine.</span></div>
+      <div class="pair b"><figure><span class="disc nobody">?</span><figcaption>Nobody</figcaption></figure><span class="line r nobody">Says who?</span></div>
+    </li>
+  </ul>
+</section>
+
+<section>
+  <h2>Nothing to set up</h2>
+  <p>It works with the sensors you already have, whatever they are and whatever you called them.</p>
+  <ol class="steps">
+    <li>
+      <svg viewBox="0 0 300 190" aria-hidden="true">
+        <path class="paper" d="M20 40c0-14 54-26 120-26s120 12 120 26v104c0 14-54 26-120 26S20 158 20 144Z"/><path class="shade" d="M20 40c0-14 54-26 120-26s120 12 120 26-54 26-120 26S20 54 20 40Z"/><path class="black" d="M20 76c0 14 54 26 120 26s120-12 120-26M20 110c0 14 54 26 120 26s120-12 120-26"/>
+      </svg>
+      <h3>It reads your history</h3>
+      <p>Every night, from the database that Home Assistant already keeps. It only reads, in a process of its own, and nothing leaves your home.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 300 190" aria-hidden="true">
+        <path class="free" d="M62 62C110 20 160 20 204 58M62 128C110 176 160 176 204 136M58 74V116M220 74V116"/><path class="free" stroke-dasharray="1 10" d="M74 72L206 126"/>
+        <circle class="paper" cx="52" cy="60" r="34"/><circle class="paper" cx="52" cy="132" r="34"/><circle class="paper" cx="220" cy="60" r="34"/><circle class="amber" cx="220" cy="132" r="34"/>
+        <path class="black" style="stroke-width:3" d="M46 66c0-5-6-7-6-14a12 12 0 0 1 24 0c0 7-6 9-6 14zM46 72h12M208 66a13 13 0 1 1 26 0zM221 65l6-10M38 132c5-8 9-10 14-10s9 2 14 10c-5 8-9 10-14 10s-9-2-14-10zM214 120v8M226 120v8M209 128h22v5a10 10 0 0 1-22 0zM220 143v6"/>
+      </svg>
+      <h3>It finds the witnesses</h3>
+      <p>Which meter feels the lamp, which light sensor sees it, who walks by. It tries every pair, and keeps only the links that chance cannot explain.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 300 190" aria-hidden="true">
+        <rect class="paper" x="20" y="16" width="220" height="150" rx="16"/><path class="black" style="stroke-width:3" d="M44 50H112V44H138"/><path d="M138 24V146" stroke="#d92d20" stroke-width="4" stroke-linecap="round" fill="none"/><path class="black" d="M44 50H86V58H104V50H138V74H150V104H168V122H216"/><path class="black" style="stroke-width:3" stroke-dasharray="1 8" d="M44 118H216"/>
+      </svg>
+      <h3>It says what broke</h3>
+      <p>When a witness stops seeing a device, you know which one, since when, and how sure it is. In the sidebar and among the repairs of Home Assistant.</p>
+    </li>
+  </ol>
+</section>
+
+<section>
+  <h2>If it broke today, when would you know?</h2>
+  <p>Every device gets this number. Nobody tells you, usually, because usually the answer is never.</p>
+  <div class="when">
+    <div>
+      <label for="often">You use it <b id="uses">3 times a day</b></label>
+      <input type="range" id="often" min="0" max="8" value="4" step="1">
+      <p style="margin-top:1.4em">What is it, and who can tell?</p>
+      <div class="pills" id="who"></div>
+    </div>
+    <div aria-live="polite">
+      <p class="big" id="days">4 days</p>
+      <p class="why" id="why"></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Twenty-six questions, every night</h2>
+  <p>Each one starts by itself if your home has the sensors it needs. If it has not, the page tells you which devices nobody can vouch for.</p>
+  <ul class="checks">
+    <li><span class="disc" data-i="cover"></span><div><h3>When a device says it did it</h3><ul><li>Did it really happen? Its witness no longer sees it, or only now and then</li><li>Has it ever worked? The others of its kind leave a trace, this one never did</li><li>Does it still do as much as before? One bulb out of three may be dead</li><li>Is it in the room where Home Assistant thinks it is?</li><li>Does the blind take longer than it used to?</li><li>The plug is off: does the current still flow?</li><li>The thermostat calls: does the room answer?</li></ul></div></li>
+    <li><span class="disc" data-i="fridge"></span><div><h3>When something should happen</h3><ul><li>The freezer that no longer starts, or never stops</li><li>The device that stopped answering</li><li>The water that never rests, not even at night</li></ul></div></li>
+    <li><span class="disc" data-i="eye"></span><div><h3>Sensors</h3><ul><li>The motion sensor that is online and blind, or stuck on</li><li>The sensor that went silent, or repeats the same value</li><li>Two thermometers in one room that do not agree</li><li>One door, two answers</li><li>The smoke, water or tamper alarm that has been on for days</li></ul></div></li>
+    <li><span class="disc" data-i="meter"></span><div><h3>Electricity</h3><ul><li>The plug that measures wrong, the estimate that is far off</li><li>The electric line that gives way under load, as with a loose terminal</li><li>The voltage that goes out of range</li><li>The home battery that gives back too little</li><li>The energy counter that jumps and spoils your statistics</li></ul></div></li>
+    <li><span class="disc" data-i="appliance"></span><div><h3>Machines, radio and Home Assistant</h3><ul><li>What happens in the home just before a machine reports a fault</li><li>The device that never answered, the measure that never came</li><li>The connection that keeps dropping</li><li>The battery that is almost empty</li><li>The automation that somebody left off</li><li>The backup that is too old</li></ul></div></li>
+  </ul>
+  <div class="pills"><a class="pill" href="https://github.com/minimalistikz-FF/says-who/blob/main/docs/checks.md">What each one needs</a></div>
+</section>
+
+<section>
+  <h2>See a whole home</h2>
+  <p>An invented one, with 49 devices and six hidden faults. The page is the same that you get in your sidebar.</p>
+  <a class="shot" href="demo.html"><picture><source media="(prefers-color-scheme: dark)" srcset="images/page-dark.png"><img src="images/page-light.png" width="1280" height="990" loading="lazy" alt="49 devices, 42 have a witness. Living room light says it works, main meter disagrees."></picture></a>
+  <div class="pills"><a class="pill full" href="demo.html">Open the report</a></div>
+</section>
+
+<section>
+  <h2>Will it work in your home?</h2>
+  <dl>
+    <dt class="word">Yes</dt>
+    <dd>With Home Assistant 2024.10 or newer, whatever database it uses, and at least a week of history. It has been tried on hundreds of invented homes. <a href="https://github.com/minimalistikz-FF/says-who/blob/main/docs/tested.md">What it found, and what it missed</a></dd>
+    <dt class="word">Better</dt>
+    <dd>With a power meter for the whole home: it is the witness that sees the most. A light sensor in a room is the best one for the lamps of that room.</dd>
+    <dt class="word">No</dt>
+    <dd>Without any sensor. Then nobody can tell, and it says so: which devices, and which sensor would change it.</dd>
+  </dl>
+</section>
+
+<section class="end">
+  <h2>Did it find a liar?</h2>
+  <p>A star helps the next person find it. And tell us what it found, or what it got wrong.</p>
+  <div class="pills"><a class="pill full" href="https://github.com/minimalistikz-FF/says-who">Star it on GitHub</a><a class="pill" href="https://github.com/minimalistikz-FF/says-who/issues">Tell us</a></div>
+</section>
+</main>
+
+<footer>
+  <p>An idea by Federico Zornetta, first published on 27 December 2026. Made by <a href="https://www.zornetta.com">www.zornetta.com</a>. Free to use, <a href="https://github.com/minimalistikz-FF/says-who/blob/main/LICENSE">MIT license</a>.</p>
+  <p>It builds on the work of others. <a href="https://github.com/minimalistikz-FF/says-who#new-here-and-found-by-others">Who found what</a></p>
+  <p>It never commands anything. It is no smoke, gas or leak alarm: it needs hours or days to be sure. Not affiliated with Home Assistant.</p>
+</footer>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+
+// The same formulas as the engine (custom_components/says_who/engine/links.py): how much more likely the data are if the hits fell, and the 1000 to 1 it asks for.
+const likely = (hits, n) => { const q = Math.min(Math.max(hits / n, 1e-9), 1 - 1e-9); return hits * Math.log(q) + (n - hits) * Math.log(1 - q); };
+const gain = (hits, n, more, m) => likely(hits, n) + likely(more, m) - likely(hits + more, n + m) - Math.log(n + m);
+const missed = (hit, chance, n, odds) => { for (let m = 3; m < 3000; m++) if (gain(hit * n, n, chance * m, m) > Math.log(odds)) return m; return Infinity; };
+
+// --- the lamp of this page
+const LEARNED = 20;
+let on, dead, seen, lost, says, sees, since;
+function start(lit) {
+  on = lit; dead = false; seen = LEARNED; lost = 0; since = '';
+  says = Array.from({length: LEARNED + 1}, (_, i) => (i + LEARNED + (lit ? 0 : 1)) % 2 === 0);
+  sees = [...says];
+}
+const LEFT = 0, WIDTH = 640, SHOWN = 22;
+function wave(list, y) {
+  const last = list.slice(-SHOWN), dx = WIDTH / SHOWN;
+  return last.map((up, i) => `${i ? 'V' : `M${LEFT} `}${y - (up ? 28 : 0)}H${(LEFT + (i + 1) * dx).toFixed(1)}`).join('');
+}
+function pop(id, text) {
+  const e = $(id);
+  if (e.textContent === text) return;
+  e.textContent = text;
+  e.classList.remove('pop');
+  void e.offsetWidth;
+  e.classList.add('pop');
+}
+function draw() {
+  const lit = on && !dead, scene = $('scene');
+  root.classList.toggle('night', !lit);
+  scene.classList.toggle('lit', lit);
+  scene.classList.toggle('dead', dead);
+  scene.style.setProperty('--turn', lit ? '14deg' : '-44deg');
+  $('watts').textContent = `${212 + (lit ? 14 : 0)} W`;
+  $('says').setAttribute('d', wave(says, 548));
+  $('sees').setAttribute('d', wave(sees, 636));
+  const a = says.slice(-SHOWN), b = sees.slice(-SHOWN), dx = WIDTH / SHOWN;
+  $('odd').setAttribute('d', a.map((up, i) => up !== b[i] ? `M${(LEFT + (i + .5) * dx).toFixed(1)} 530V602` : '').join('') || 'M0 0');
+  $('break').textContent = dead ? 'Change the bulb' : 'Break the bulb';
+}
+const clock = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const tell = (text) => { $('say').textContent = text; };
+
+$('switch').onclick = $('lamp').onclick = () => {
+  on = !on;
+  says.push(on);
+  sees.push(on && !dead);
+  pop('lampsays', on ? "I'm on." : "I'm off.");
+  if (dead) {
+    lost++;
+    const odds = Math.exp(gain(seen, seen, 0, lost));
+    if (lost === 1) since = clock();
+    if (odds < 1000 || lost < 3) {
+      pop('metersays', lost % 2 ? 'I felt nothing.' : 'Still nothing.');
+      tell(lost === 1 ? `${on ? "It says it's on. It's dark here." : 'It says it went off.'} Odds that it is broken: ${Math.round(odds)} to 1. Switch it again.` : `Odds that it is broken: ${Math.round(odds)} to 1. Not enough yet.`);
+    } else {
+      pop('metersays', 'I have not seen it since ' + since + '.');
+      tell(`More than 1000 to 1: it broke at ${since}, and after ${lost} missed switches you know. Without a witness, never.`);
+    }
+  } else {
+    seen++;
+    pop('metersays', on ? 'I felt 14 watts.' : '14 watts less.');
+    tell(seen < LEARNED + 3 ? `The meter noticed: ${seen} times out of ${seen}. Now break the bulb.` : `${seen} times out of ${seen}. You can trust that lamp. Break its bulb.`);
+  }
+  draw();
+};
+$('break').onclick = () => {
+  if (dead) {
+    start(on);
+    pop('metersays', on ? 'I felt 14 watts.' : 'Quiet here.');
+    tell('As good as new. Switch it.');
+  } else {
+    dead = true;
+    if (on) sees[sees.length - 1] = false; // the filament breaks while it is on: the step comes down without a command
+    pop('metersays', 'Hm.');
+    tell(on ? 'It broke. The lamp does not know, and Home Assistant still shows it on. Switch it.' : 'It broke, and nobody knows yet. Switch it.');
+  }
+  draw();
+};
+start(!matchMedia('(prefers-color-scheme: dark)').matches);
+$('lampsays').textContent = on ? "I'm on." : "I'm off.";
+if (!on) $('metersays').textContent = 'Quiet here.';
+draw();
+
+// --- when would you know: how well each witness sees, measured on 40 invented homes with test/fake_house.py (medians)
+const OFTEN = [[1 / 7, 'once a week'], [2 / 7, 'twice a week'], [.5, 'every other day'], [1, 'once a day'], [2, 'twice a day'], [3, '3 times a day'], [5, '5 times a day'], [8, '8 times a day'], [12, '12 times a day']];
+const WHO = [ // what, times it is noticed, times it would be by chance, events for each use, odds
+  ['Anything: nobody'],
+  ['A 5 W lamp: the main meter', .80, .20, 2, 1000],
+  ['A 20 W lamp: the main meter', .91, .09, 2, 1000],
+  ['Any lamp: a light sensor', .99, .01, 2, 1000],
+  ['A blind: the main meter', .99, .04, 1, 1000],
+  ['Heating: the main meter', .97, .08, 2, 1000],
+  ['A motion sensor: the light people switch on', .94, .07, 1, 100000],
+];
+let witness = 1;
+$('who').innerHTML = WHO.map(([name], i) => `<button class="pill" type="button" data-w="${i}">${name}</button>`).join('');
+function when() {
+  const [uses, words] = OFTEN[$('often').value], [, hit, chance, each, odds] = WHO[witness], events = uses * each, m = hit ? missed(hit, chance, Math.max(6, events * 30), odds) : Infinity, days = m / events;
+  $('uses').textContent = words;
+  $('often').setAttribute('aria-valuetext', words);
+  $('days').textContent = !isFinite(days) ? 'never' : days < 1 ? `${Math.max(2, Math.round(days * 24))} hours` : days < 1.5 ? 'a day' : days < 21 ? `${Math.round(days)} days` : days < 70 ? `${Math.round(days / 7)} weeks` : `${Math.round(days / 30.4)} months`;
+  $('why').textContent = !hit ? 'It would keep saying that it works. You would find out by yourself, on the evening you need it.'
+    : `The witness notices ${Math.round(hit * 100)} times out of 100, and by chance it would be ${Math.round(chance * 100)}. After ${m} times that it saw nothing, the odds are ${odds.toLocaleString('en')} to 1.${odds > 1000 ? ' More than for the others, because habits change by themselves.' : ''}`;
+  document.querySelectorAll('#who .pill').forEach((b) => b.setAttribute('aria-pressed', b.dataset.w == witness));
+}
+$('often').oninput = when;
+$('who').onclick = (e) => { const b = e.target.closest('.pill'); if (b) { witness = Number(b.dataset.w); when(); } };
+when();
+
+const ICON = {
+  light: '<path d="M17.500 32c0-6-6.500-8-6.500-16a13 13 0 0 1 26 0c0 8-6.500 10-6.500 16z"/><path d="M18 37.500h12M20.500 43h7"/>',
+  cover: '<rect x="8.500" y="6.500" width="31" height="35" rx="2"/><path d="M8.500 13h31M8.500 19h31M8.500 25h31M24 25v16"/>',
+  climate: '<path d="M10 11v27M17 11v27M24 11v27M31 11v27M38 11v27M6 17h36M6 32h36"/>',
+  eye: '<path d="M4 24c6-9 13-13 20-13s14 4 20 13c-6 9-13 13-20 13S10 33 4 24z"/><circle cx="24" cy="24" r="6" fill="#000"/>',
+  lock: '<path d="M15 22v-6a9 9 0 0 1 18 0v6"/><rect x="10" y="22" width="28" height="20" rx="4"/><path d="M24 30v4"/>',
+  fridge: '<rect x="12" y="4" width="24" height="40" rx="3"/><path d="M12 19h24M18 10v4M18 25v8"/>',
+  door: '<path d="M13 5h22a2 2 0 0 1 2 2v36H11V7a2 2 0 0 1 2-2zM30 25h.1M5 43h38"/>',
+  oven: '<rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 20h18v14H15zM15 13h.1M21 13h.1M33 13h-5"/>',
+  volts: '<path d="M27 5L12 27h11l-3 16 16-23H25z"/>',
+  smoke: '<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="5" fill="none"/><path d="M14 18a12 12 0 0 1 20 0M14 30a12 12 0 0 0 20 0"/>',
+  switch: '<path d="M17 5v10M31 5v10M11 15h26v8a13 13 0 0 1-26 0zM24 36v8"/>',
+  appliance: '<rect x="8" y="5" width="32" height="38" rx="3"/><circle cx="24" cy="27" r="9.500"/><path d="M14 11.500h7M33.500 11.500h.1"/>',
+  meter: '<path d="M6 35a18 18 0 1 1 36 0z"/><path d="M24 34l8-13M13 30h.1M17 21h.1M35 30h.1"/>',
+  air: '<path d="M19.500 28V10a4.500 4.500 0 0 1 9 0v18a9 9 0 1 1-9 0z"/><path d="M24 18v17"/>',
+};
+document.querySelectorAll('[data-i]').forEach((e) => { e.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[e.dataset.i]}</svg>`; });
+</script>
+</body>
+</html>

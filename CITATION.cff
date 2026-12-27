@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this idea or this software, please cite it."
+title: "Says Who: every device needs a witness"
+abstract: >-
+  A way to know whether each device of a home really works, from the history that Home Assistant already keeps. Every
+  device is given an independent witness, found in the data; from the strength of their link comes the number of days
+  that would pass before knowing that the device silently broke, and which sensor would shorten them.
+type: software
+authors:
+  - family-names: Zornetta
+    given-names: Federico
+    website: "https://www.zornetta.com"
+version: 0.1.0
+date-released: "2026-12-27"
+license: MIT
+repository-code: "https://github.com/minimalistikz-FF/says-who"
+url: "https://minimalistikz-ff.github.io/says-who/"
+keywords:
+  - home-assistant
+  - smart-home
+  - fault-detection
+  - diagnostics
+  - sensor-validation

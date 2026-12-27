@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Says Who</title>
+<meta name="theme-color" content="#4fd6a8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#143229" media="(prefers-color-scheme: dark)">
+<style>body{margin:0;background:#4fd6a8}@media (prefers-color-scheme:dark){body{background:#143229}}</style>
+</head>
+<body>
+<div class="says-who" id="says-who"></div>
+<script>{{script}}</script>
+<script type="application/json" id="data">{{data}}</script>
+<script>window.page = saysWho(document.getElementById("says-who"), JSON.parse(document.getElementById("data").textContent), "data:font/woff;base64,{{letters}}")</script>
+</body>
+</html>

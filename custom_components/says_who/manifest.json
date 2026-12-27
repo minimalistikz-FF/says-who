@@ -1,0 +1,15 @@
+{
+  "domain": "says_who",
+  "name": "Says Who",
+  "after_dependencies": ["energy"],
+  "codeowners": ["@minimalistikz-FF"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "recorder", "websocket_api"],
+  "documentation": "https://github.com/minimalistikz-FF/says-who",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/minimalistikz-FF/says-who/issues",
+  "requirements": ["numpy>=1.26"],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
