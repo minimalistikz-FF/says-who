@@ -15,6 +15,10 @@ date-released: "2026-12-27"
 license: MIT
 repository-code: "https://github.com/minimalistikz-FF/says-who"
 url: "https://minimalistikz-ff.github.io/says-who/"
+identifiers:
+  - type: swh
+    value: "swh:1:rev:f3d393f1700347a925c2728079a5f561500f6c90"
+    description: "The first published version, 0.1.0, archived by Software Heritage on 27 December 2026"
 keywords:
   - home-assistant
   - smart-home
