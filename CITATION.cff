@@ -10,7 +10,7 @@ authors:
   - family-names: Zornetta
     given-names: Federico
     website: "https://www.zornetta.com"
-version: 0.1.0
+version: 0.1.1
 date-released: "2026-12-27"
 license: MIT
 repository-code: "https://github.com/minimalistikz-FF/says-who"

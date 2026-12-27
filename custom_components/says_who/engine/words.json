@@ -267,7 +267,7 @@
     "when_text": "From how often you use each device, how well its witness sees it and how often it would be wrong by chance.",
     "bins": ["the same day", "within a week", "within a month", "later", "never"],
     "advice": "What one more sensor would change", "advice_none": "With what you have, you would already know about most of your home within a week.", "today": "As it is today",
-    "devices": "Every device", "device": "Device", "room": "Room", "who": "Says who?", "know": "You would know in", "now": "now you know", "search": "Search", "elsewhere": "Elsewhere",
+    "devices": "Every device", "device": "Device", "room": "Room", "who": "Says who?", "know": "You would know in", "now": "now you know", "yet": "not yet", "search": "Search", "elsewhere": "Elsewhere",
     "share": "Save a picture without names", "share_text": "Good for a post: only the numbers, no names.",
     "foot": "{days} days of history, {entities} entities, {states} states. {tried} pairs compared, {links} links kept. Everything stayed on this computer.",
     "made": "Made on {date}",

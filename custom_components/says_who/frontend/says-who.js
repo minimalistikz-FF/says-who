@@ -268,11 +268,10 @@ footer{padding-top:56px;display:grid;gap:18px;font-size:15px}
         g += text(0, 9, ui.chart[c.ylabel]) + `<path d="M${W - 176} 5h16" stroke="#d92d20" stroke-width="2.500"/>` + text(W - 155, 9, ui.chart.found, 'class="strong"') + `<path d="M${W - 106} 5h16" stroke="#000" stroke-width="1.500" stroke-dasharray="2 5" stroke-linecap="round"/>` + text(W, 9, ui.chart.ideal, 'text-anchor="end"');
       } else if (c.type === "before") {
         const all = [...c.then, ...c.usually].sort((a, b) => a - b), a = all[Math.floor(all.length * 0.005)], b = all[Math.ceil((all.length - 1) * 0.995)], pad = (b - a) * 0.06 || 1, x = scale(a - pad, b + pad, 14, W - R);
-        const middle = (v) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
-        [[c.then, 58, "#d92d20", ui.chart.then], [c.usually, 134, "#000", ui.chart.usually]].forEach(([v, y, colour, label]) => {
+        [[c.then, 58, "#d92d20", ui.chart.then], [c.usually, 134, "#000", ui.chart.usually]].forEach(([v, y, colour, label], k) => {
           g += text(14, y - 26, label, 'class="strong"');
           v.forEach((q, i) => { if (q >= a - pad && q <= b + pad) { const up = y + ((i * 7) % 11) * 1.700 - 8; g += `<circle cx="${x(q).toFixed(1)}" cy="${up.toFixed(1)}" r="${colour === "#000" ? 2.5 : 4}" fill="${colour}" fill-opacity="${colour === "#000" ? 0.3 : 0.85}"/>`; marks.push([x(q), up, number(q)]); } });
-          const m = middle(v);
+          const m = c.middle[k];
           g += `<path d="M${x(m)} ${y - 15}V${y + 17}" stroke="${colour}" stroke-width="3" stroke-linecap="round"/>` + text(x(m), y + 31, number(m), 'class="strong" text-anchor="middle"');
         });
         g += `<path d="M14 ${H - B + 4}H${W - R}" stroke="#000" stroke-width="1.500"/>` + ticks(a - pad, b + pad, 5).map((v) => text(x(v), H - B + 18, number(v), 'text-anchor="middle"')).join("") + text((14 + W - R) / 2, H - 1, c.label, 'text-anchor="middle"');

@@ -99,12 +99,18 @@ def thin(chart, most=160):
     return c
 
 
+def drawing(r):
+    """The chart of a finding. The two middle values that it marks are those of its sentence, so that they never disagree."""
+    c, v = r["chart"], r["values"]
+    return thin(dict(c, middle=[v["then"], v["usually"]]) if c and c["type"] == "before" else c)
+
+
 def page(d, made=None):
     """Everything the page shows, already in words."""
     s = Speaker(d.get("zone"))
     w, ids = s.w, {k: i for i, k in enumerate(d["devices"])}
     entity = {e: i for k, i in ids.items() for e in d["devices"][k]["entities"]}
-    found = [dict(state=r["state"], code=r["code"], area=r["area"], about=sorted({entity[e] for e in r["about"] if e in entity}), by=sorted({entity[e] for e in r["by"] if e in entity}), chart=thin(r["chart"]), **s.finding(r))
+    found = [dict(state=r["state"], code=r["code"], area=r["area"], about=sorted({entity[e] for e in r["about"] if e in entity}), by=sorted({entity[e] for e in r["by"] if e in entity}), chart=drawing(r), **s.finding(r))
              for r in d["findings"] if r["state"] in ("fault", "warning", "note")]
     place = {i: n for n, i in enumerate(i for i, r in enumerate(d["findings"]) if r["state"] in ("fault", "warning", "note"))}
     devices = []
@@ -116,7 +122,7 @@ def page(d, made=None):
             seen.append(dict(name=q["name"], id=ids.get(q["id"]), days=q["days"], broken=q["broken"], shared=q["role"] == "shared", say=s.witness(q)))
         dead = next((found[place[i]] for i in v["findings"] if i in place and v["dead"]), None)
         nobody = dead["text"] if dead else w["nobody"].get("quiet" if v["state"] == "unseen" and v["days"] is not None else v["state"], w["nobody"]["unseen"]).format(wait=s.span(v["wait"]) if v["wait"] else "")
-        devices.append(dict(name=v["name"], area=v["area"], kind=v["kind"], state=v["state"], days=v["days"], dead=v["dead"], know=w["ui"]["now"] if v["dead"] else s.span(v["days"]), says=w["says"][v["kind"]], witnesses=seen,
+        devices.append(dict(name=v["name"], area=v["area"], kind=v["kind"], state=v["state"], days=v["days"], dead=v["dead"], know=w["ui"]["now"] if v["dead"] else w["ui"]["yet"] if v["state"] == "soon" and v["wait"] else s.span(v["days"]), says=w["says"][v["kind"]], witnesses=seen,
                             nobody=None if seen else nobody, findings=[place[i] for i in v["findings"] if i in place]))
     fine = {}
     for r in d["findings"]:
