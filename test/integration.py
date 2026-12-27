@@ -54,23 +54,27 @@ class Test:
     async def move_in(self, entry):
         """The invented home, in the registries and in the database of this Home Assistant."""
         from homeassistant.components.recorder import get_instance
-        from homeassistant.components.recorder.db_schema import StateAttributes, States, StatesMeta
+        from homeassistant.components.recorder.db_schema import RecorderRuns, StateAttributes, States, StatesMeta
         from homeassistant.components.recorder.util import session_scope
         from homeassistant.const import EntityCategory
         from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
+        from homeassistant.util import dt as dt_util
         from sqlalchemy import insert
 
         from engine.diagnose import diagnose
         from engine.house import set_zone
-        from fake_house import FakeHouse
+        from fake_house import DAY, FakeHouse
 
         home = FakeHouse(17, ("light_dies", "eye_dead", "plug_lies"), days=14, rich=True, language="en", meter=True, now=time.time() - 60)
+        self.silent, _ = home.new("sensor", None, "Old meter", *home.series[home.meter], cls="power", unit="W", kind="measurement")
+        home.restart(home.t1 - 4 * DAY)
+        home.take_out(self.silent, home.t1 - 4 * DAY)
         areas = {name: ar.async_get(self.hass).async_create(name).id for name in home.rooms}
         devices, entities = {}, er.async_get(self.hass)
         for e in home.entities:
             if e["device"] not in devices:
                 d = dr.async_get(self.hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("fake", e["device"])}, name=e["device_name"])
-                dr.async_get(self.hass).async_update_device(d.id, area_id=areas.get(e["area"]))
+                dr.async_get(self.hass).async_update_device(d.id, area_id=areas.get(e.get("area")))
                 devices[e["device"]] = d.id
             domain, name = e["id"].split(".")
             entities.async_get_or_create(domain, e["platform"], e["id"], suggested_object_id=name, device_id=devices[e["device"]], original_device_class=e["class"],
@@ -80,6 +84,7 @@ class Test:
         def write():
             with session_scope(hass=self.hass) as session:
                 known, rows = {}, []
+                session.add_all(RecorderRuns(start=dt_util.utc_from_timestamp(t), end=dt_util.utc_from_timestamp(t + 60)) for t in home.starts)
                 for e in home.entities:
                     meta = StatesMeta(entity_id=e["id"])
                     session.add(meta)
@@ -166,6 +171,7 @@ class Test:
         found, wanted = ({(f["code"], f["state"], *f["about"]) for f in x["findings"]} for x in (d, expected))
         check("it finds what the engine alone finds: %d things, %d of them wrong" % (len(found), len([f for f in found if f[1] in ("fault", "warning")])), found == wanted and found, sorted(found ^ wanted))
         check("and the same witnesses", d["seen"] == expected["seen"] and abs(d["links"] - expected["links"]) < 3, [(x["seen"], x["links"], x["entities"], x["states"]) for x in (d, expected)])
+        check("who was taken out of the recorder is left alone", d["left_out"] == 1 and not [f for f in d["findings"] if self.silent in f["about"]], (d["left_out"], [f for f in d["findings"] if self.silent in f["about"]]))
         check("the motion sensor that went blind is among them", ("blind", "warning", *[v["entity"] for v in home.truth if v["code"] == "eye_dead"]) in found, sorted(found))
         faults, warnings = (sum(f["state"] == s for f in d["findings"]) for s in ("fault", "warning"))
         check("the sensors say the same", [hass.states.get("sensor.says_who_" + k).state for k in ("broken", "to_check", "with_a_witness")] == [str(faults), str(warnings), str(d["seen"])], [s.state for s in hass.states.async_all() if "says_who" in s.entity_id])

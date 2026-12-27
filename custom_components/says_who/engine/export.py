@@ -5,8 +5,8 @@
 
 The database is opened read-only. People, phones, positions, cameras, calendars and messages are never read (NEVER, NEVER_FROM).
 
-The file: a first line of JSON with entities, devices, areas, time zone and the settings of the Energy dashboard, then one line for each state,
-"index;time;state". Lights, covers and thermostats carry the attributes that are needed: "opening~35", "heat~heating~21.5". When a sensor
+The file: a first line of JSON with entities, devices, areas, time zone, the settings of the Energy dashboard and when Home Assistant started, then one
+line for each state, "index;time;state". Lights, covers and thermostats carry the attributes that are needed: "opening~35", "heat~heating~21.5". When a sensor
 kept sending the same value the time is "start+seconds": this tells a value that does not change from a sensor that went silent.
 """
 import gzip
@@ -15,6 +15,7 @@ import os
 import sqlite3
 import sys
 import time
+from datetime import datetime, timezone
 
 NEVER = {"person", "device_tracker", "zone", "conversation", "image", "tts", "stt", "todo", "scene", "script", "button", "event", "update", "camera", "notify", "calendar",
          "text", "input_text", "sun", "time", "date", "datetime", "input_datetime", "ai_task", "assist_satellite", "wake_word", "geo_location"}
@@ -78,6 +79,12 @@ def states(run, mid, eid, since, reported=True):
         yield float(t), float(dt), "~".join([s] + [str(a.get(n, "")) for n in names])
 
 
+def starts(run):
+    """When Home Assistant started: the recorder keeps note of it, in UTC, as text in SQLite and as dates elsewhere."""
+    noted = [datetime.fromisoformat(t) if isinstance(t, str) else t for t, in run("select start from recorder_runs", {})]
+    return sorted((t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp() for t in noted)
+
+
 def open_database(folder):
     path = os.path.join(folder, "home-assistant_v2.db").replace("\\", "/")
     if not os.path.exists(path):
@@ -91,7 +98,7 @@ def export(folder, out, days=30):
     entities, numbers = describe(run, home)
     since = time.time() - days * 86400
     with gzip.GzipFile(fileobj=out, mode="wb", compresslevel=5, mtime=0) as z:
-        z.write((json.dumps({"version": 1, "entities": entities, "energy": home["energy"], "zone": home["zone"]}, ensure_ascii=False) + "\n").encode())
+        z.write((json.dumps({"version": 1, "entities": entities, "energy": home["energy"], "zone": home["zone"], "starts": starts(run)}, ensure_ascii=False) + "\n").encode())
         for i, (mid, e) in enumerate(zip(numbers, entities)):
             lines = ["%d;%.1f%s;%s" % (i, t, "+%d" % dt if dt > 60 else "", s) for t, dt, s in states(run, mid, e["id"], since, reported)]
             if lines:

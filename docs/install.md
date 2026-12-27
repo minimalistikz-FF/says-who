@@ -125,7 +125,7 @@ python says_who.py home.says
 
 **"No diagnosis this time" in the log.** The rest of the line says why. The next night it tries again, and nothing else in Home Assistant is affected.
 
-**It says nothing about a device.** Look for it in the table *Every device*. If it is not there, Home Assistant does not record it, or it is something with nothing to prove: a router, a remote, a phone.
+**It says nothing about a device.** Look for it in the table *Every device*. If it is not there, Home Assistant does not record it, or it is something with nothing to prove: a router, a remote, a phone. What you take out of the recorder leaves the table too: it is not broken, it is only no longer written down.
 
 **A sensor is ignored.** It needs the right device class: `power` in W or kW, `illuminance` in lx, `motion` or `occupancy`, `temperature`, `voltage`, `water`. You can set the class of a sensor from its settings, or with *Customize*.
 

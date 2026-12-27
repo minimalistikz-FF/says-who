@@ -20,7 +20,7 @@ Says Who gets only the history, like in a real home.
 
 ## The last trial
 
-27 December 2026. **The homes of this trial had never been used before**, and nothing in the detection was changed after seeing the results.
+27 December 2026. **The homes of this trial had never been used before**, and nothing in the detection was changed after seeing the results. Version 0.1.2 only changed how it knows when Home Assistant started: it went through the same 840 homes, and gave the same answers one by one.
 
 ### 200 healthy homes
 
@@ -122,11 +122,11 @@ Another number after `--from` gives homes that nobody has ever seen, us included
 | the current version | MariaDB |
 | the current version | PostgreSQL |
 
-It also checks that Home Assistant answers as usual while the diagnosis runs, that only administrators see the page, that the diagnostics hold no names, and that the automation of [the guide](install.md#tell-me-when-something-breaks) sends one message, and only one.
+It also checks that Home Assistant answers as usual while the diagnosis runs, that only administrators see the page, that the diagnostics hold no names, that a sensor taken out of the recorder is not called broken, and that the automation of [the guide](install.md#tell-me-when-something-breaks) sends one message, and only one.
 
 ## Not tested, or only a little
 
-- **Real homes:** one so far. Invented homes are kinder than real ones, because whoever invents them knows what to expect. [Tell us about yours](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml), above all if it was wrong.
+- **Real homes:** one so far. Invented homes are kinder than real ones, because whoever invents them knows what to expect. The first real Home Assistant proved it in two minutes: right after the restart, sensors that had been taken out of the recorder days before looked broken. No invented home did that. Now they do, at every change. [Tell us about yours](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml), above all if it was wrong.
 - **Small computers:** we have not timed it on a Raspberry Pi. It uses one processor, with the lowest priority, and gives up after half an hour.
 - **Very large homes:** the work grows with the number of pairs, devices times instruments. An invented home with 329 devices, 17,213 pairs, takes 18 seconds on a PC.
 - **Languages:** names do not matter to it. The messages of the machines do: it recognises words for "fault" in English, German, French, Dutch, Italian and Spanish. The page is in English.

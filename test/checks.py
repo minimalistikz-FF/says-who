@@ -172,9 +172,36 @@ def judge(wrong, sentences):
     return expected, said, [r["values"]["error"] for r in d["findings"] if r["state"] == "error"]
 
 
+def just_restarted():
+    """Whoever installs Says Who restarts, and gets the first diagnosis a few minutes later. What had been taken out of the recorder before is silent since then, but it is not broken."""
+    f = FakeHouse(23, (), days=21, rich=True, language="en", meter=True, now=1.7979e9)
+    f.new("sensor", None, "Old meter", *f.series[f.meter], cls="power", unit="W", kind="measurement")
+    before, out = f.t1 - 6 * DAY, [e["id"] for e in f.entities if e["class"] == "power" and e["id"] != f.meter]
+    f.restart(before)
+    f.restart(f.t1 - 120)
+    for e in out:
+        f.take_out(e, before)
+    h, speaker = f.house(), words.Speaker("Europe/Amsterdam")
+    wrong = [speaker.finding(r)["title"] for r in diagnose.diagnose(h)["findings"] if r["state"] in ("fault", "warning", "error")]
+    return h.left_out == set(out) and not wrong, (sorted(h.left_out ^ set(out)), wrong)
+
+
+def long_stop():
+    """Home Assistant is off for eight hours, and nobody writes. A fridge did not rest for eight hours: it still has its rhythm, and when it breaks a week later somebody must say it."""
+    f = FakeHouse(23, ("fridge_stops",), days=21, rich=True, language="en", meter=True, now=1.7979e9)
+    a, b = f.t1 - 9 * DAY, f.t1 - 9 * DAY + 8 * HOUR
+    for e, (t, v) in f.series.items():
+        last, p, q = np.searchsorted(t, b, side="right") - 1, np.searchsorted(t, a, side="right"), np.searchsorted(t, b + 5, side="right")
+        f.series[e] = np.r_[t[:p], b + 5, t[q:]], np.r_[v[:p], v[last: last + 1], v[q:]]
+    f.starts = sorted([*f.starts, b])
+    found = [(r["code"], r["about"][0]) for r in diagnose.diagnose(f.house())["findings"] if r["state"] in ("fault", "warning", "error")]
+    return found == [("stopped", f.truth[0]["entity"])], found
+
+
 def abroad():
-    """A home keeps its own hours, also when a computer that lives elsewhere reads it: from its folder, and from the file of export.py."""
+    """A home keeps its own hours, also when a computer that lives elsewhere reads it: from its folder, and from the file of export.py. And both know when Home Assistant started."""
     f, told, own = FakeHouse(5, (), days=8, rich=False, language="en", meter=True, now=time.time() - 60), [], sys.argv
+    f.restart(f.t1 - 2 * DAY)
     with tempfile.TemporaryDirectory() as d:
         f.write(d, "Asia/Tokyo")
         with open(d + "/home.says", "wb") as out:
@@ -185,8 +212,11 @@ def abroad():
             with contextlib.redirect_stdout(io.StringIO()):
                 cli.main()
             told.append((json.loads(Path(d, "page.json").read_text(encoding="utf-8"))["zone"], house.local(0).hour))
+        db = export.open_database(d)
+        starts = [export.starts(db.execute), [s for _, s in house.House.read(d + "/home.says").restarts]]
+        db.close()
     sys.argv = own
-    return told == [("Asia/Tokyo", 9)] * 2, told
+    return told == [("Asia/Tokyo", 9)] * 2 and all(np.allclose(s, f.starts, atol=0.001) for s in starts), (told, starts, f.starts)
 
 
 def main():
@@ -200,12 +230,16 @@ def main():
     more = [q for q in healthy if q[1] in ("fault", "warning")]
     print("in the healthy home: %s" % ([healthy[q]["title"] for q in more] or "no alarm"))
     tried = {q[0] for q in expected} | {"broken_link", "never_seen", "weaker", "wrong_room", "meters", "line", "faults", "stuck_relay"}  # the second group is for trial.py
+    calm, alarms = just_restarted()
+    print("%s right after a restart nothing breaks, and who was taken out of the recorder is left alone%s" % (("ok   ", "") if calm else ("FAIL ", " %s %s" % alarms)))
+    rested, found = long_stop()
+    print("%s a fridge that breaks is found also if Home Assistant had been off for hours%s" % (("ok   ", "") if rested else ("FAIL ", " %s" % found)))
     at_home, told = abroad()
-    print("%s the hours are those of the home, wherever it is read%s" % (("ok   ", "") if at_home else ("FAIL ", " %s" % told)))
+    print("%s the hours and the starts are those of the home, wherever it is read%s" % (("ok   ", "") if at_home else ("FAIL ", " %s %s %s" % told)))
     print("checks without a test: %s" % ([c for c, _ in checks.CHECKS if c not in tried] or "none"))
     for e in broken + crashed:
         print("CRASHED", e)
-    sys.exit(not (good and at_home) or bool(more or broken or crashed))
+    sys.exit(not (good and calm and rested and at_home) or bool(more or broken or crashed))
 
 
 if __name__ == "__main__":

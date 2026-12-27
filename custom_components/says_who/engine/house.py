@@ -8,7 +8,7 @@ from datetime import datetime
 
 import numpy as np
 
-from .export import describe, states
+from .export import describe, starts as noted, states
 
 DEAD = ("unavailable", "unknown", "None")
 DAY = 86400
@@ -16,8 +16,9 @@ ZONE = [None]  # the time zone of the home; None is that of the computer
 
 
 class House:
-    def __init__(self, entities, series, energy=None, zone=None):
-        """`series`: entity id → (times, states) or (times, states, last time each state was confirmed). `zone`: the hours of the home, if this computer may live elsewhere."""
+    def __init__(self, entities, series, energy=None, zone=None, starts=()):
+        """`series`: entity id → (times, states) or (times, states, last time each state was confirmed). `zone`: the hours of the home, if this computer may live elsewhere.
+        `starts`: when Home Assistant started."""
         self.zone = zone
         if zone:
             set_zone(zone)
@@ -33,9 +34,10 @@ class House:
         self.start, self.end = min(t[0] for t, _ in self._series.values()), max(t[-1] for t, _ in self._series.values())
         self.days = (self.end - self.start) / DAY
         self.grid = np.arange(self.start + 60, self.end, 10.0)
-        self.restarts = self._find_restarts()
-        # after a restart Home Assistant writes every state again: who is missing was taken out of the recorder, it is not broken
-        self.left_out = {e for e, (t, _) in self._series.items() if self.restarts and t[-1] <= self.restarts[-1][0] and self.restarts[-1][1] < self.end - 900}
+        self.restarts = [(max(t[np.searchsorted(t, s) - 1] for t, _ in self._series.values() if t[0] < s), s) for s in starts if self.start < s < self.end]  # the last word before, and the start
+        # at every start Home Assistant writes all the states again: who is missing was taken out of the recorder, or removed, and is not broken. A start of a few minutes ago cannot tell yet, the one before can
+        told = [s for _, s in self.restarts if s < self.end - 900]
+        self.left_out = {e for e, (t, _) in self._series.items() if told and t[-1] < told[-1]}
         for e in self.left_out:
             self._series.pop(e)
 
@@ -53,7 +55,7 @@ class House:
                 v[0].append(float(t))
                 v[1].append(sys.intern(s.decode()))
                 v[2].append(float(t) + float(more or 0))
-        return cls(head["entities"], {head["entities"][int(i)]["id"]: (np.array(t), np.array(s, object), np.array(c)) for i, (t, s, c) in rows.items()}, head.get("energy"), head.get("zone"))
+        return cls(head["entities"], {head["entities"][int(i)]["id"]: (np.array(t), np.array(s, object), np.array(c)) for i, (t, s, c) in rows.items()}, head.get("energy"), head.get("zone"), head.get("starts", ()))
 
     @classmethod
     def ask(cls, run, home, days=30, reported=True):
@@ -65,7 +67,7 @@ class House:
             if rows:
                 t, c, s = zip(*rows)
                 series[e["id"]] = np.array(t), np.array(s, object), np.array(c)
-        return cls(entities, series, home.get("energy"), home.get("zone"))
+        return cls(entities, series, home.get("energy"), home.get("zone"), noted(run))
 
     def _same_thing(self):
         """The same object seen twice: the only channel of a device, or a second integration ("Plug" and "Plug Matter")."""
@@ -84,19 +86,6 @@ class House:
             words, p = (e.get("device_name") or "").rsplit(" ", 1), e.get("platform") or ""
             if e.get("device") and len(words) == 2 and words[1].lower() in (p, p.replace("_", ""), "".join(x[:1] for x in p.split("_"))):
                 e["device"], e["device_name"] = first.get((e.get("area"), words[0].lower()), (e["device"], e["device_name"]))
-
-    def _find_restarts(self):
-        """Home Assistant stops and starts again: for some seconds nobody writes, then almost everybody does, also those who speak a few times a day."""
-        quiet = [t for t, _ in self._series.values() if len(t) < (self.end - self.start) / 300] or [np.zeros(1)]
-        slot, n = np.unique(np.concatenate([np.unique((t // 15).astype(int)) for t in quiet]), return_counts=True)
-        every, found = np.sort(np.concatenate([t for t, _ in self._series.values()])), []
-        for peak in slot[(n > 0.3 * len(quiet)) & (n > 5)] * 15.0:
-            if peak < self.start + 300 or found and peak - found[-1][1] < 300:
-                continue
-            t = every[np.searchsorted(every, peak - 180): np.searchsorted(every, peak + 15)]
-            if len(t) > 2:
-                found.append((float(t[int(np.argmax(np.diff(t)))]), float(peak + 15)))
-        return found
 
     # --- what an entity said ---
     def history(self, eid):

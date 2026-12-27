@@ -8,6 +8,7 @@ import json
 import os
 import sqlite3
 import time
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -42,7 +43,7 @@ class FakeHouse:
         self.midnight = self.t0 - self.t0 % DAY
         self.language = language or str(r.choice(list(ROOMS)))
         self.words = WORDS[self.language]
-        self.entities, self.series, self.truth, self.energy = [], {}, [], {"energy_sources": [], "device_consumption": []}
+        self.entities, self.series, self.truth, self.energy, self.starts = [], {}, [], {"energy_sources": [], "device_consumption": []}, []
         self.jumps = [(self.t0 - 1, 0.0, p) for p in range(self.phases)]  # the true steps of power of the home, and their phase
         self.effect = {}  # entity → its true effect: watts, room, phases
         self.faults, self.wanted, self.rich = set(faults), set(faults), rich
@@ -453,8 +454,7 @@ class FakeHouse:
                 self.series[e] = self._hole(*self.series[e], a, a + r.exponential(900))
         restarts = np.sort(r.uniform(self.t0 + DAY, self.t1 - DAY, int(r.integers(0, 4))))
         for a in restarts:
-            for e in self.series:
-                self.series[e] = self._hole(*self.series[e], a, a + 35 + r.uniform(0, 8))
+            self.restart(a)
         for e, (t, v) in self.series.items():
             self.series[e] = t[t <= self.t1], v[t <= self.t1]
         dice = np.random.default_rng([self.seed, 8])
@@ -465,6 +465,17 @@ class FakeHouse:
                 if e["device"] == gone:  # with everything it measures; at every restart Home Assistant writes again that it is not there
                     (t, v), again = self.series[e["id"]], np.r_[q, restarts[restarts > q] + 40]
                     self.series[e["id"]] = np.r_[t[t < q], again], np.r_[v[t < q], np.full(len(again), "unavailable", object)]
+
+    def restart(self, a):
+        """Who depends on a connection says "unavailable" while Home Assistant stops. When it starts again, every state is written again."""
+        for e in self.series:
+            self.series[e] = self._hole(*self.series[e], a, a + 35 + self.r.uniform(0, 8))
+        self.starts = sorted([*self.starts, float(a) + 35])
+
+    def take_out(self, entity, a):
+        """Somebody tells the recorder to leave an entity out, and restarts: this was its last word."""
+        t, v = self.series[entity]
+        self.series[entity] = t[t <= a], v[t <= a]
 
     @staticmethod
     def _hole(t, v, a, b):
@@ -480,7 +491,7 @@ class FakeHouse:
     def house(self):
         """Straight into memory."""
         from engine.house import House
-        return House([dict(e) for e in self.entities], {e: s for e, s in self.series.items() if len(s[0])}, self.energy)
+        return House([dict(e) for e in self.entities], {e: s for e, s in self.series.items() if len(s[0])}, self.energy, starts=self.starts)
 
     def write(self, folder, zone="Europe/Amsterdam"):
         """The same home as a real configuration folder of Home Assistant: its database and its registries."""
@@ -491,7 +502,8 @@ class FakeHouse:
         db = sqlite3.connect(path)
         db.executescript("create table states_meta(metadata_id integer primary key, entity_id text); create table state_attributes(attributes_id integer primary key, shared_attrs text);"
                          "create table states(state_id integer primary key, metadata_id int, state text, attributes_id int, last_updated_ts real, last_reported_ts real);"
-                         "create index i on states(metadata_id, last_updated_ts);")
+                         "create index i on states(metadata_id, last_updated_ts); create table recorder_runs(run_id integer primary key, start datetime);")
+        db.executemany("insert into recorder_runs(start) values(?)", [(datetime.fromtimestamp(s, timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f"),) for s in self.starts])
         known, keys = {}, {"cover": ("current_position",), "climate": ("hvac_action", "current_temperature"), "light": ("brightness",)}
         for i, e in enumerate(self.entities, 1):
             db.execute("insert into states_meta values(?,?)", (i, e["id"]))

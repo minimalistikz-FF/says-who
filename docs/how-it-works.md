@@ -172,7 +172,9 @@ It puts them into the same formula, with the habits of your home. If you would k
 
 ## What it reads, and what it never reads
 
-It reads the states that the recorder has saved in the last 30 days, the names of devices and areas, and which sensors you chose in the Energy dashboard. The database is opened read-only.
+It reads the states that the recorder has saved in the last 30 days, when Home Assistant started, the names of devices and areas, and which sensors you chose in the Energy dashboard. The database is opened read-only.
+
+The starts matter because at each of them Home Assistant writes every state again. Who has written nothing since then was taken out of the recorder, or removed: it is not broken, and it is left alone.
 
 It **never reads**: people, phones and trackers, zones, cameras and pictures, calendars, to-do lists, notifications, text fields, conversations. They are left out by the query itself, before the engine sees anything.
 
