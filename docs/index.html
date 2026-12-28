@@ -227,7 +227,7 @@ footer p+p{margin-top:.7em}
     </li>
     <li>
       <div class="pair"><figure><span class="disc fault" data-i="eye"></span><figcaption>Motion sensor</figcaption></figure><span class="line l">I see nobody.</span></div>
-      <div class="pair b"><figure><span class="disc" data-i="light"></span><figcaption>Light</figcaption></figure><span class="line r">Somebody just switched me&nbsp;on.</span></div>
+      <div class="pair b"><figure><span class="disc" data-i="light"></span><figcaption>Light</figcaption></figure><span class="line r">Somebody here switched me&nbsp;on.</span></div>
     </li>
     <li>
       <div class="pair"><figure><span class="disc warn" data-i="switch"></span><figcaption>Smart plug</figcaption></figure><span class="line l">That was 100 watts.</span></div>
@@ -266,14 +266,14 @@ footer p+p{margin-top:.7em}
         <path class="black" style="stroke-width:3" d="M46 66c0-5-6-7-6-14a12 12 0 0 1 24 0c0 7-6 9-6 14zM46 72h12M208 66a13 13 0 1 1 26 0zM221 65l6-10M38 132c5-8 9-10 14-10s9 2 14 10c-5 8-9 10-14 10s-9-2-14-10zM214 120v8M226 120v8M209 128h22v5a10 10 0 0 1-22 0zM220 143v6"/>
       </svg>
       <h3>It finds the witnesses</h3>
-      <p>Which meter feels the lamp, which light sensor sees it, who walks by. It tries every pair, and keeps only the links that chance cannot explain.</p>
+      <p>Which meter feels the lamp, which light sensor of its room sees it. It tries every pair that can really notice, and keeps only the links that chance cannot explain.</p>
     </li>
     <li>
       <svg viewBox="0 0 300 190" aria-hidden="true">
         <rect class="paper" x="20" y="16" width="220" height="150" rx="16"/><path class="black" style="stroke-width:3" d="M44 50H112V44H138"/><path d="M138 24V146" stroke="#d92d20" stroke-width="4" stroke-linecap="round" fill="none"/><path class="black" d="M44 50H86V58H104V50H138V74H150V104H168V122H216"/><path class="black" style="stroke-width:3" stroke-dasharray="1 8" d="M44 118H216"/>
       </svg>
       <h3>It says what broke</h3>
-      <p>When a witness stops seeing a device, you know which one, since when, and how sure it is. In the sidebar and among the repairs of Home Assistant.</p>
+      <p>When a witness stops noticing a device, you know which one, since when, and how sure it is. In the sidebar and among the repairs of Home Assistant.</p>
     </li>
   </ol>
 </section>
@@ -301,7 +301,7 @@ footer p+p{margin-top:.7em}
   <ul class="checks">
     <li><span class="disc" data-i="cover"></span><div><h3>When a device says it did it</h3><ul><li>Did it really happen? Its witness no longer sees it, or only now and then</li><li>Has it ever worked? The others of its kind leave a trace, this one never did</li><li>Does it still do as much as before? One bulb out of three may be dead</li><li>Is it in the room where Home Assistant thinks it is?</li><li>Does the blind take longer than it used to?</li><li>The plug is off: does the current still flow?</li><li>The thermostat calls: does the room answer?</li></ul></div></li>
     <li><span class="disc" data-i="fridge"></span><div><h3>When something should happen</h3><ul><li>The freezer that no longer starts, or never stops</li><li>The device that stopped answering</li><li>The water that never rests, not even at night</li></ul></div></li>
-    <li><span class="disc" data-i="eye"></span><div><h3>Sensors</h3><ul><li>The motion sensor that is online and blind, or stuck on</li><li>The sensor that went silent, or repeats the same value</li><li>Two thermometers in one room that do not agree</li><li>One door, two answers</li><li>The smoke, water or tamper alarm that has been on for days</li></ul></div></li>
+    <li><span class="disc" data-i="eye"></span><div><h3>Sensors</h3><ul><li>The motion sensor that is online and blind, or stuck on</li><li>The sensor that went silent, or repeats the same value</li><li>Two thermometers in one room that do not agree</li><li>Two sensors of one door that no longer agree</li><li>The smoke, water or tamper alarm that has been on for days</li></ul></div></li>
     <li><span class="disc" data-i="meter"></span><div><h3>Electricity</h3><ul><li>The plug that measures wrong, the estimate that is far off</li><li>The electric line that gives way under load, as with a loose terminal</li><li>The voltage that goes out of range</li><li>The home battery that gives back too little</li><li>The energy counter that jumps and spoils your statistics</li></ul></div></li>
     <li><span class="disc" data-i="appliance"></span><div><h3>Machines, radio and Home Assistant</h3><ul><li>What happens in the home just before a machine reports a fault</li><li>The device that never answered, the measure that never came</li><li>The connection that keeps dropping</li><li>The battery that is almost empty</li><li>The automation that somebody left off</li><li>The backup that is too old</li></ul></div></li>
   </ul>
@@ -310,7 +310,7 @@ footer p+p{margin-top:.7em}
 
 <section>
   <h2>See a whole home</h2>
-  <p>An invented one, with 49 devices and six hidden faults. The page is the same that you get in your sidebar.</p>
+  <p>An invented one, with 54 devices and six hidden faults. The page is the same that you get in your sidebar.</p>
   <a class="shot" href="demo.html"><picture><source media="(prefers-color-scheme: dark)" srcset="images/page-dark.png"><img src="images/page-light.png" width="1180" height="880" loading="lazy" alt="2 devices are not working, 4 more things are worth a look. Beside them, the last 7 days of the home: a line for each device, and a mark for everything it did, in green if another device noticed."></picture></a>
   <div class="pills"><a class="pill full" href="demo.html">Open the report</a></div>
 </section>
@@ -319,7 +319,7 @@ footer p+p{margin-top:.7em}
   <h2>Will it work in your home?</h2>
   <dl>
     <dt class="word">Yes</dt>
-    <dd>With Home Assistant 2024.10 or newer, whatever database it uses, and at least a week of history. It has been tried on hundreds of invented homes. <a href="https://github.com/minimalistikz-FF/says-who/blob/main/docs/tested.md">What it found, and what it missed</a></dd>
+    <dd>With Home Assistant 2024.10 or newer, whatever database it uses, and at least a week of history. It has been tried on hundreds of invented homes, and on the recordings of 100 real ones. <a href="https://github.com/minimalistikz-FF/says-who/blob/main/docs/tested.md">What it found, and what it missed</a></dd>
     <dt class="word">Better</dt>
     <dd>With a power meter for the whole home: it is the witness that sees the most. A light sensor in a room is the best one for the lamps of that room.</dd>
     <dt class="word">No</dt>
@@ -428,16 +428,16 @@ $('lampsays').textContent = on ? "I'm on." : "I'm off.";
 if (!on) $('metersays').textContent = 'Quiet here.';
 draw();
 
-// --- when would you know: how well each witness sees, measured on 40 invented homes with test/fake_house.py (medians)
+// --- when would you know: how well each witness sees, measured on 60 invented homes with test/fake_house.py (medians)
 const OFTEN = [[1 / 7, 'once a week'], [2 / 7, 'twice a week'], [.5, 'every other day'], [1, 'once a day'], [2, 'twice a day'], [3, '3 times a day'], [5, '5 times a day'], [8, '8 times a day'], [12, '12 times a day']];
 const WHO = [ // what, times it is noticed, times it would be by chance, events for each use, odds
   ['Anything: nobody'],
-  ['A 5 W lamp: the main meter', .80, .20, 2, 1000],
-  ['A 20 W lamp: the main meter', .91, .09, 2, 1000],
+  ['A 5 W lamp: the main meter', .80, .22, 2, 1000],
+  ['A 20 W lamp: the main meter', .92, .08, 2, 1000],
   ['Any lamp: a light sensor', .99, .01, 2, 1000],
-  ['A blind: the main meter', .99, .04, 1, 1000],
-  ['Heating: the main meter', .97, .08, 2, 1000],
-  ['A motion sensor: the light people switch on', .94, .07, 1, 100000],
+  ['A blind: the main meter', .97, .03, 1, 1000],
+  ['Heating: the main meter', .94, .10, 2, 1000],
+  ['A motion sensor: the light people switch on', .94, .17, 1, 100000],
 ];
 let witness = 1;
 $('who').innerHTML = WHO.map(([name], i) => `<button class="pill" type="button" data-w="${i}">${name}</button>`).join('');
@@ -445,7 +445,7 @@ function when() {
   const [uses, words] = OFTEN[$('often').value], [, hit, chance, each, odds] = WHO[witness], events = uses * each, m = hit ? missed(hit, chance, Math.max(6, events * 30), odds) : Infinity, days = m / events;
   $('uses').textContent = words;
   $('often').setAttribute('aria-valuetext', words);
-  $('days').textContent = !isFinite(days) ? 'never' : days < 1 ? `${Math.max(2, Math.round(days * 24))} hours` : days < 1.5 ? 'a day' : days < 21 ? `${Math.round(days)} days` : days < 70 ? `${Math.round(days / 7)} weeks` : `${Math.round(days / 30.4)} months`;
+  $('days').textContent = !isFinite(days) ? 'never' : days < 1.5 ? 'a day' : days < 21 ? `${Math.round(days)} days` : days < 70 ? `${Math.round(days / 7)} weeks` : `${Math.round(days / 30.4)} months`;
   $('why').textContent = !hit ? 'It would keep saying that it works. You would find out by yourself, on the evening you need it.'
     : `The witness notices ${Math.round(hit * 100)} times out of 100, and by chance it would be ${Math.round(chance * 100)}. After ${m} times that it saw nothing, the odds are ${odds.toLocaleString('en')} to 1.${odds > 1000 ? ' More than for the others, because habits change by themselves.' : ''}`;
   document.querySelectorAll('#who .pill').forEach((b) => b.setAttribute('aria-pressed', b.dataset.w == witness));

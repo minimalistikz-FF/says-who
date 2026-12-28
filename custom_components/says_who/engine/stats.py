@@ -1,5 +1,5 @@
 """The statistics, with numpy only."""
-from math import erfc, sqrt
+from math import erfc, exp, lgamma, log, sqrt
 
 import numpy as np
 
@@ -52,6 +52,12 @@ def more_often(a, n, b, m):
     """One-sided p that a out of n is more than b out of m."""
     q = (a + b) / (n + m)
     return 0.5 * erfc((a / n - b / m) / sqrt(2 * max(q * (1 - q) * (1 / n + 1 / m), 1e-12)))
+
+
+def altogether(p):
+    """Many p, each about one event, in one: how likely it is that all of them together are only chance (Fisher)."""
+    x = -float(np.sum(np.log(p)))
+    return min(1.0, sum(exp(i * log(x) - lgamma(i + 1) - x) for i in range(len(p)))) if x > 0 else 1.0
 
 
 def survivors(p, q=0.01):
@@ -107,3 +113,10 @@ def jump(x, k, hop=1):
     def at(j):
         return x[np.clip(k + j, 0, len(x) - 1)]
     return mid3(at(1 + hop), at(1 + 2 * hop), at(1 + 3 * hop)) - mid3(at(-hop), at(-2 * hop), at(-3 * hop))
+
+
+def calm(x, k, hop=1):
+    """How much x moved by itself just before and just after the positions k. A step says how large it is only if everything else stood still."""
+    def spread(js):
+        return np.ptp(np.stack([x[np.clip(k + j, 0, len(x) - 1)] for j in js]), 0)
+    return np.maximum(spread((-hop, -2 * hop, -3 * hop)), spread((1 + hop, 1 + 2 * hop, 1 + 3 * hop)))

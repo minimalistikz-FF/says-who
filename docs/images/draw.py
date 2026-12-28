@@ -123,8 +123,9 @@ STORY = """
 
 
 def panels(drawings):
-    """Four numbered steps, two by two, with a line of words each."""
-    out = ['<path d="M600 24V336M600 384V696M24 360H576M624 360H1176" class="faint" stroke-width="3"/>']
+    """Numbered steps, two by two, with a line of words each."""
+    rows = len(drawings) // 2
+    out = [f'<path d="{"".join(f"M600 {360 * i + 24}V{360 * i + 336}" for i in range(rows))}{"".join(f"M24 {360 * i}H576M624 {360 * i}H1176" for i in range(1, rows))}" class="faint" stroke-width="3"/>']
     for i, (drawing, words) in enumerate(drawings):
         out.append(f'<g transform="translate({600 * (i % 2)} {360 * (i // 2)})">{letters(str(i + 1), 30, 68, 40)}{letters(words, 78, 62, 28)}{drawing}</g>')
     return "".join(out)
@@ -151,9 +152,16 @@ def crossed(x, y, size):
 
 
 def sheet():
-    """How it works, in four steps."""
+    """How it works, in six steps."""
     uses = [(30, 85), (140, 170), (215, 290), (355, 400)]
     one = small_lamp(140, 200, 1.1, True) + says(["I'm on."], 372, 136, 36, "l", (226, 184)) + letters("19:04", 372, 296, 28, "middle")
+    # two rooms: the main meter feels the lamp, the light sensor sees it, and the motion sensor behind the wall cannot know
+    could = (
+        '<path d="M352 196V96H70V288H352V276M352 96H530V288H352" class="line"/>' + small_lamp(209, 152, .56, True)
+        + "".join(disc(x, y, what, "", "", 30) + letters(name, x, y + 53, 16, "middle") for x, y, what, name in ((134, 212, "meter", "main meter"), (284, 212, "sun", "light sensor"), (442, 170, "eye", "motion sensor")))
+        + '<path d="M184 174L160 191M234 174L258 191" class="mint" stroke-width="5" stroke-dasharray="2 10"/><path d="M266 146H326" class="stop" stroke-width="5" stroke-dasharray="2 10"/>'
+        + verdict(352, 146, False) + letters("Not the sensor in the next room", 80, 324, 24)
+    )
     two = "".join(small_lamp(80 + a, 122, .3, True) + f'<path d="M{80 + a} 152V186" class="mint" stroke-width="5" stroke-dasharray="2 10"/>' for a, _ in uses) + trace(80, 270, uses, [(110, 12), (190, -9), (320, 14)]) + letters("The meter did: 4 times out of 4", 80, 324, 24)
     three = "".join(f'<circle cx="{80 + a}" cy="124" r="9" class="faint" stroke-width="4"/><path d="M{80 + a} 144V186" class="faint" stroke-width="4" stroke-dasharray="2 10"/>' for a, _ in uses) + trace(80, 262, [(170, 210)], [(60, 9), (120, -6), (330, 12)], 30) + letters("Same hour, other days: 0 out of 4", 80, 324, 24)
     steps = [(80 + a, 266 - 20 * i) for i, (a, _) in enumerate(uses)]
@@ -163,8 +171,12 @@ def sheet():
         + f'<path d="M80 216H520" class="stop" stroke-width="4" stroke-dasharray="2 11"/><path d="{stairs}" class="line"/><circle cx="{steps[-1][0]}" cy="206" r="9" class="red"/>'
         + letters("1000 to 1", 200, 205, 19, "middle") + letters("It breaks today: you know in 3 days", 80, 324, 24)
     )
-    words = ("A device says something", "Did anybody notice?", "Or was it chance?", "When would you know?")
-    return "A lamp says it is on. The meter noticed it four times out of four; at the same hour of other days, never. So if it breaks, after four missed uses the odds are 1000 to 1 and you know", panels(list(zip((one, two, three, four), words)))
+    broke = small_lamp(118, 172, .86, False) + '<path d="M105 142l13 17-10 12 12 14" class="line" stroke-width="3"/>' + says(["I'm on."], 262, 88, 26, "l", (170, 142), room=(26, 20)) + group(486, 150, .54, meter(0, 0, -66, ""))
+    broke += says(["Not since", "Tuesday, 19:04."], 304, 184, 20, "r", (430, 222), room=(22, 18), r=20, base=10)
+    broke += letters("It tells you, and since when", 80, 324, 24)
+    words = ("A device says something", "Who could notice?", "Did it notice?", "Or was it chance?", "When would you know?", "And then it breaks")
+    return ("A lamp says it is on. The main meter could feel it and the light sensor of its room could see it; a motion sensor in the next room could not. The meter did notice it four times out of four; at the "
+            "same hour of other days, never. So if it breaks, after four missed uses the odds are 1000 to 1, and you know it, and since when"), panels(list(zip((one, could, two, three, four, broke), words)))
 
 
 # Line art in a box of 48, the same as in the page of the integration (frontend/says-who.js).
@@ -184,6 +196,7 @@ ICONS = {
     "page": "M8 8h32a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM17 8v32M24 17h11M24 24h11M24 31h6",
     "wrench": "M41 14a11 11 0 0 1-15 12L13.500 39.500a3.500 3.500 0 0 1-5-5L22 21A11 11 0 0 1 34 7l-6 6.500 1.500 5 5 1.500z",
     "bolt": "M10 24a14 14 0 1 0 28 0a14 14 0 1 0-28 0M24 16v8l6 4M24 5V10M24 38v5M5 24h5M38 24h5",
+    "sun": "M16 24a8 8 0 1 0 16 0a8 8 0 1 0-16 0M24 5v5M24 38v5M5 24h5M38 24h5M10.500 10.500l3.500 3.500M34 34l3.500 3.500M37.500 10.500L34 14M14 34l-3.500 3.500",
     "smoke": "M7 24a17 17 0 1 0 34 0a17 17 0 1 0-34 0M19 24a5 5 0 1 0 10 0a5 5 0 1 0-10 0M14 18a12 12 0 0 1 20 0M14 30a12 12 0 0 0 20 0",
 }
 MARKS = {"ok": "M-6 0l4 5 8-10", "warn": "M0-7V1M0 7h.1", "fault": "M-5-5l10 10m0-10l-10 10"}
@@ -217,8 +230,8 @@ def cast():
     talks = [
         (("cover", "Blind", "I'm closing."), ("meter", "Main meter", ["I felt its motor, 140 watts."]), "ok"),
         (("climate", "Heating", "I'm heating."), ("air", "Thermometer", ["The room got warmer."]), "ok"),
-        (("fridge", "Freezer", "I'm on."), ("plug", "Its plug", ["It has not started", "for 14 hours."]), "fault"),
-        (("eye", "Motion sensor", "I see nobody."), ("light", "Light", ["Somebody just", "switched me on."]), "fault"),
+        (("fridge", "Freezer", "I'm on."), ("plug", "Its plug", ["It has not started", "for 13 hours."]), "fault"),
+        (("eye", "Motion sensor", "I see nobody."), ("light", "Light", ["Somebody here", "switched me on."]), "fault"),
         (("plug", "Smart plug", "That was 100 watts."), ("meter", "Main meter", ["I felt 181."]), "warn"),
         (("oven", "Oven", "I'm on."), ("volts", "Voltmeter", ["And I fell by 12 volts."]), "warn"),
         (("lock", "Lock", "I'm open."), ("door", "Door", ["Then I opened."]), "ok"),
@@ -277,9 +290,10 @@ def mark():
     return balloon(9, 11, 46, 34, "b", 27, (17, 56), 11, 5) + eye(32, 28, 16)
 
 
-def signature(w, h):
-    """In the corner, as in every comic."""
-    return f'<g opacity=".75">{letters("minimalistikz", w - 34, h - 24, 19, "end")}</g>'
+def signature(w, h, site=False):
+    """In the corner, as in every comic. With the site below it on the pictures that travel alone, away from this page."""
+    name = letters("minimalistikz", w - 34, h - (46 if site else 24), 19, "end")
+    return f'<g opacity=".75">{name}{letters("www.zornetta.com", w - 34, h - 24, 15, "end") if site else ""}</g>'
 
 
 def save(name, w, h, title, style, body):
@@ -291,10 +305,10 @@ def save(name, w, h, title, style, body):
 
 
 title, body = hero()
-save("hero.svg", 1200, 600, title, ".before{opacity:0}" + STYLE.format(**POSTER, motion=STORY), field(1200, 600, 28) + body + signature(1200, 600))
+save("hero.svg", 1200, 600, title, ".before{opacity:0}" + STYLE.format(**POSTER, motion=STORY), field(1200, 600, 28) + body + signature(1200, 600, site=True))
 title, body = sheet()
 for theme, colours in THEMES.items():
-    save(f"how-{theme}.svg", 1200, 752, title, STYLE.format(**colours, motion=""), body + signature(1200, 752))
+    save(f"how-{theme}.svg", 1200, 1112, title, STYLE.format(**colours, motion=""), body + signature(1200, 1112))
 title, body = cast()
 for theme, colours in THEMES.items():
     save(f"who-{theme}.svg", 1200, 1044, title, STYLE.format(**colours, motion=""), body + signature(1200, 1044))
@@ -302,7 +316,7 @@ title, body = fits()
 for theme, colours in THEMES.items():
     save(f"fits-{theme}.svg", 1200, 424, title, STYLE.format(**colours, motion=""), body + signature(1200, 424))
 save("icon.svg", 64, 64, "Says Who", STYLE.format(**POSTER, motion=""), field(64, 64, 14) + mark())
-save("social.svg", 1280, 640, "Every device needs a witness", STYLE.format(**POSTER, motion=""), field(1280, 640, 0) + social() + signature(1280, 640))
+save("social.svg", 1280, 640, "Every device needs a witness", STYLE.format(**POSTER, motion=""), field(1280, 640, 0) + social() + signature(1280, 640, site=True))
 
 # The buttons of the README: the main one has the colour of the project, the others follow the theme of the page.
 for name, label in (("install", "Install it"), ("break", "Break a bulb"), ("home", "See a whole home")):

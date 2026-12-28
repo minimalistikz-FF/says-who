@@ -27,24 +27,31 @@
     "seen.power": "Feels {value} W when it works, {hit} times out of 100. By chance it would be {chance}.",
     "seen.light": "Sees {value} lx when it is on, {hit} times out of 100. By chance it would be {chance}.",
     "shared": "Notices {value} {unit}, but only when it moves together with {others}. Use it alone a few times, and this will count.",
-    "seen.mirror": "Repeats the steps of its load, {hit} times out of 100. By chance it would be {chance}.",
+    "seen.mirror": "Feels the same steps that it measures, {hit} times out of 100. By chance it would be {chance}.",
+    "seen.open": "Sees {value} lx more when it is open, {hit} times out of 100. By chance it would be {chance}.",
     "opens": "Opens after it unlocks, {hit} times out of 100. By chance it would be {chance}.",
     "feels": "It notices when this one works, {hit} times out of 100. By chance it would be {chance}.",
     "sees": "When somebody uses this one, it sees them {hit} times out of 100. By chance it would be {chance}.",
-    "seen_people": "Sees somebody when it moves, {hit} times out of 100. By chance it would be {chance}.",
-    "follows": "Their readings rise and fall together, hour by hour.",
+    "sees.door": "When somebody uses this one, it opens {hit} times out of 100. By chance it would be {chance}.",
+    "sees.person": "When this one sees somebody, it does too, {hit} times out of 100. By chance it would be {chance}.",
+    "seen_people": "Sees somebody when it opens, {hit} times out of 100. By chance it would be {chance}.",
+    "follows": "Same room, and their readings rise and fall together, hour by hour.",
     "neighbours": "Same room, and only {value} degrees apart.",
-    "heating": "Called {n} times, and the room got warmer.",
-    "storage": "What goes in comes out again.",
-    "stuck_relay": "Its own power meter reads nothing when it is off. Checked {n} times.",
-    "broken": "Has not noticed it since {when}."
+    "heating": "When it calls, the room follows {hit} times out of 100. By chance it would be 50.",
+    "storage": "{value}% of what goes in comes out again.",
+    "stuck_relay": "Reads nothing when it is off. Checked {n} times.",
+    "broken": "Has not noticed it since {when}.",
+    "broken.it": "It has not noticed this one since {when}."
   },
   "nobody": {
-    "unseen": "Nothing in your home can confirm it. If it broke in silence, you would have to find out by yourself.",
-    "quiet": "If it goes quiet, you will know. Whether it measures right, nothing can tell.",
-    "soon": "Something seems to notice it. In about {wait} of normal use it will be certain.",
+    "unseen": "Nothing in your home has noticed it so far.",
+    "room": "Nothing else in {area} has confirmed it so far.",
+    "nowhere": "It has no room in Home Assistant. Put it in its room, and what is in there may confirm it.",
+    "quiet": "Whether it measures right, nothing can tell.",
+    "soon": "Something seems to notice it. In about {wait} of normal use there will be enough to tell.",
+    "weak": "Something notices it now and then, too seldom to be a proof.",
     "idle": "It was hardly used in these days, so there was nothing to check.",
-    "absent": "It has never answered.",
+    "absent": "It did not answer in all these days.",
     "shared": "Something notices it, but only when other devices move too. Use it alone a few times, and it will count."
   },
   "finding": {
@@ -54,7 +61,7 @@
       "do": "Look at it while it is on. If you replaced it or unplugged it, ignore this."
     },
     "broken_link.power": {
-      "title": "{name} says it is on, but draws no power",
+      "title": "{name} says it is on, but {by} no longer feels it",
       "text": "Until {when}, {by} felt it switch on {before} times out of 100. Since then {after} out of 100, over {n_after} uses: no more than by chance.",
       "do": "Look at it while it is on. If you fitted a much smaller bulb, or unplugged it, ignore this."
     },
@@ -71,7 +78,7 @@
     "broken_link.calls": {
       "title": "{name} calls, but nothing starts",
       "text": "Until {when}, {by} felt the pump or the boiler start {before} times out of 100. Since then {after} out of 100, over {n_after} calls: no more than by chance.",
-      "do": "Raise its setpoint by two degrees and see whether the pump, the boiler or the valve starts."
+      "do": "Raise its setpoint by two degrees and see whether the pump, the boiler or the valve starts. If the heating is off for the season, ignore this."
     },
     "broken_link.sometimes": {
       "title": "{name} works only now and then",
@@ -88,10 +95,20 @@
       "text": "Until {when} it noticed {which} when they worked, {before} times out of 100. Since then {after}. They have probably not all broken on the same day: something changed at {name}.",
       "do": "If you moved it, replaced it or changed its settings, ignore this. Otherwise check it."
     },
+    "broken_link.mirror": {
+      "title": "{by} no longer feels what {name} measures",
+      "text": "Until {when}, {by} felt {before} out of 100 of its steps. Since then {after} out of 100, over {n_after}: no more than by chance.",
+      "do": "If you moved the plug to a line that {by} does not measure, ignore this. Otherwise switch on something big, and see which of the two does not move."
+    },
     "broken_link.eye": {
       "title": "{name} no longer notices people",
-      "text": "Until {when} it noticed somebody {before} times out of 100 when a device near it was used. Since then {after} out of 100, over {n_after} times.",
+      "text": "The last time was {when}. Since then somebody was in the same room {n_after} times, says {by}, and it noticed nobody. Before, it noticed {before} times out of 100.",
       "do": "Walk in front of it. If nothing shows up, check its battery and what stands in front of it."
+    },
+    "broken_link.eye_less": {
+      "title": "{name} hardly notices people any more",
+      "text": "Until {when} it noticed somebody {before} times out of 100, whenever {by} showed that somebody was in the same room. Since then {after} out of 100, over {n_after} times.",
+      "do": "Walk in front of it a few times. If it misses you, check its battery and what stands in front of it."
     },
     "broken_link.deaf": {
       "title": "{name} no longer notices {by}",
@@ -109,22 +126,27 @@
       "do": "If you dimmed it or changed a bulb, all is well. Otherwise a part of it may no longer work."
     },
     "never_seen": {
-      "title": "{name} may never have worked",
+      "title": "{name} may not be working",
       "text": "In {n} uses it never left more than {most} {unit}. The others like it leave at least {least} {unit}.",
-      "do": "Watch it while it runs. If it works, it may be very small, or powered by a battery: then ignore this."
+      "do": "Watch it while it moves. If it works, its motor may be very small, or have a battery of its own: then ignore this."
+    },
+    "never_seen.dark": {
+      "title": "{name} leaves no trace of light",
+      "text": "In {n} uses {by} never saw it, while it sees the other lamps of the room.",
+      "do": "If it is small, or hidden from the sensor, all is well. Otherwise look at it while it is on."
     },
     "wrong_room": {
       "title": "{name} seems to be in another room",
-      "text": "Home Assistant has it in {area}. When it switches on, the light changes in {real}: {value} lx, {hit} times out of 100.",
-      "do": "Correct its name or its area, or the automations of {area} will move the wrong lamp."
+      "text": "Home Assistant has it in {area}, but the light sensor in there never sees it. The one in {real} does: {value} lx, {hit} times out of 100.",
+      "do": "Correct its name or its area, or the automations of {area} will move the wrong lamp. If the two rooms are one open space, ignore this."
     },
     "stopped": {
       "title": "{name} has not started for {hours}",
       "text": "Before, day and night, it never went more than {usual} without starting.",
-      "do": "If it is a fridge or a freezer, go and look now. If you unplugged it, ignore this."
+      "do": "If it is a fridge or a freezer, go and look now. If it runs, its plug has stopped measuring. If you unplugged it, ignore this."
     },
     "stopped.off": {
-      "title": "{name} is switched off, and it never was",
+      "title": "{name} is switched off, and it used to be always on",
       "text": "It has not started for {hours}. Before, day and night, it never went more than {usual} without starting.",
       "do": "If it is a fridge or a freezer, switch it on now. If you did it on purpose, ignore this."
     },
@@ -153,10 +175,15 @@
       "text": "When it says 100 W, {by} feels {real} W. Compared {n} times.",
       "do": "Calibrate it in its settings. Until then the energy it counts is wrong by the same amount."
     },
+    "meters.pair": {
+      "title": "{name} and {by} do not measure the same",
+      "text": "When {name} says 100 W, {by} feels {real} W. Compared {n} times.",
+      "do": "Try both with something whose watts you know, like a kettle, and correct the one that is wrong."
+    },
     "meters.estimate": {
       "title": "The estimated watts of {name} are far off",
       "text": "When the estimate says 100 W, {by} feels {real} W. Compared {n} times.",
-      "do": "Correct the watts in its settings. Until then the energy it counts is wrong by the same amount."
+      "do": "Correct the watts in its settings, unless something else always goes on with it."
     },
     "meters.main": {
       "title": "{name} does not match your plugs",
@@ -186,12 +213,17 @@
     "faults.hours": " “{fault}” comes only between {since} and {until}.",
     "blind": {
       "title": "{name} is online, but notices nobody",
-      "text": "It has answered for {days} and has never noticed anything, not once.",
+      "text": "It has answered for {days}, and in all this time it has noticed nobody. In the same room {by} was used {n} times.",
       "do": "Walk in front of it. If nothing shows up, check where it points, what covers it, and whether its motion detection is on."
+    },
+    "blind.quiet": {
+      "title": "{name} has noticed nobody so far",
+      "text": "It has answered for {days}, and in all this time it has noticed nobody. Nothing else shows that somebody was there, so it may well be right.",
+      "do": "Walk in front of it once, to be sure."
     },
     "blind.tamper": {
       "title": "{name} is online, but notices nobody",
-      "text": "It has answered for {days} and has never noticed anything, not once. Its tamper alarm is on.",
+      "text": "It has answered for {days}, and in all this time it has noticed nobody. Its tamper alarm is on.",
       "do": "Go and look: it has probably been moved, opened or covered."
     },
     "blind.stuck": {
@@ -205,22 +237,22 @@
       "do": "If it is true, it needs you. If not, the sensor is stuck: restart it."
     },
     "twins": {
-      "title": "{name}: two sensors disagree about one door",
-      "text": "{more}% of the time “{one}” was {says_one} and {two} {says_two}.",
+      "title": "{name}: two sensors no longer agree about one door",
+      "text": "Until {when} they opened and closed together. Since then “{two}” has opened {n} times, and “{one}” has always been {says_one}.",
       "do": "Open and close the door, see which of the two follows, and use that one in your automations."
     },
     "absent.device": {
-      "title": "{name} has never answered",
+      "title": "{name} does not answer",
       "text": "Not once in {days}.",
       "do": "If you no longer have it, delete it from Home Assistant. If it is off on purpose, ignore this."
     },
     "absent.many": {
-      "title": "{n} devices have never answered",
+      "title": "{n} devices do not answer",
       "text": "{all}: not once in {days}.",
       "do": "Delete from Home Assistant those that you no longer have. If they are off on purpose, ignore this."
     },
     "absent": {
-      "title": "{name}: a measure that never came",
+      "title": "{name}: a measure without a value",
       "text": "{which}: no value in {days}, while the rest of the device works.",
       "do": "Disable the entity if the device does not have it."
     },
@@ -233,6 +265,11 @@
       "title": "{name} has gone quiet",
       "text": "No news for {hours}. It used to speak at least every {usual}.",
       "do": "Check its battery, then its distance from the nearest router."
+    },
+    "silent.together": {
+      "title": "{n} sensors went quiet together",
+      "text": "{all}: no news for {hours}. They used to speak more often than that, day and night.",
+      "do": "Look at what they share: a hub, an integration, a power strip."
     },
     "silent.stuck": {
       "title": "{name} keeps repeating the same value",
@@ -271,7 +308,7 @@
     },
     "heating": {
       "title": "{name} calls, but the room does not follow",
-      "text": "The room moved the right way only {right} times out of 100, over {n} calls.",
+      "text": "The room followed only {right} times out of 100, over {n} calls, not even in the four hours after.",
       "do": "Check the valve, the pump, air in the pipes, or an open window."
     },
     "storage": {
@@ -322,8 +359,10 @@
   "advice": {
     "light": "A light sensor in {area}",
     "meter": "A power meter for the whole home",
-    "text": "It would confirm {names}. If one of them broke in silence, you would know in {then} instead of {today}.",
-    "text.never": "It would confirm {names}. If one of them broke in silence, you would know in {then}. Today, never."
+    "text": "It would confirm {names}. If it broke in silence, you would know in {then} instead of {today}.",
+    "text.never": "It would confirm {names}. If it broke in silence, you would know in {then}. Today, never.",
+    "many": "It would confirm {names}. If one of them broke in silence, you would know in {then} instead of {today}.",
+    "many.never": "It would confirm {names}. If one of them broke in silence, you would know in {then}. Today, never."
   },
   "ui": {
     "what": "Home Assistant knows what it asked your devices to do. Says Who checks that it really happened, by finding another device that noticed.",
@@ -339,7 +378,7 @@
       "else": "Nothing else is broken"
     },
     "sub": {
-      "none": "{seen} of {known} devices were seen working by another one.",
+      "none": "There is proof that {seen} of your {known} devices work.",
       "one": "One more thing is worth a look. Everything else that can be checked works.",
       "more": "{n} more things are worth a look. Everything else that can be checked works.",
       "only": "One thing is worth a look. Everything else that can be checked works.",
@@ -350,10 +389,10 @@
       "fault": "Not working",
       "warning": "Worth a look",
       "seen": "Confirmed",
-      "soon": "Almost certain",
+      "soon": "Not sure yet",
       "unseen": "Nothing can tell",
       "idle": "Hardly used",
-      "absent": "Never answered"
+      "absent": "Not answering"
     },
     "do": "What to do",
     "also": "Also",
@@ -378,10 +417,12 @@
       "missed": "Not noticed this time"
     },
     "pulse": "Up to {value} W",
-    "noticed_by": "Noticed by {names}",
-    "seen_by": "{names} saw somebody",
-    "it_noticed": "It noticed {names}",
-    "it_saw": "It saw somebody use {names}",
+    "lines": {
+      "felt": ["Noticed by {names}", "It noticed {names}"],
+      "opened": ["{names} opened", "It opened when somebody used {names}"],
+      "saw": ["{names} saw somebody", "It saw somebody use {names}"],
+      "too": ["{names} saw somebody too", "{names} saw somebody too"]
+    },
     "days": [
       "Sun",
       "Mon",
@@ -392,17 +433,23 @@
       "Sat"
     ],
     "by": "Confirmed by",
+    "was": "It was confirmed by",
     "nothing": "nothing",
     "elsewhere": "Whole home",
-    "if": "If it broke in silence today, you would know in {span}.",
-    "if_seldom": "It is noticed too seldom to tell you if it stopped.",
-    "if_never": "If it broke in silence today, nothing would tell you.",
+    "if": {
+      "broke": "If it broke in silence today, you would know in {span}.",
+      "measures": "If it began to measure wrong today, you would know in {span}.",
+      "quiet": "If it went quiet today, you would know in {span}.",
+      "stops": "If it stopped today, you would know in {span}.",
+      "seldom": "It is noticed too seldom to tell you if it broke.",
+      "never": "If it broke in silence today, nothing would tell you."
+    },
     "search": "Find a device",
     "advice": "One more sensor",
     "how": "How it knows",
     "how_steps": [
       "Every device says what it did: the lamp says it is on, the blind says it is closed. That only means that it got the command.",
-      "Something else usually notices. The main meter feels the motor, a light sensor sees the lamp, a camera sees who pressed the switch. Says Who finds these pairs by itself, and keeps only those that chance cannot explain.",
+      "Something else usually notices. The main meter feels the motor. The light sensor sees the lamp of its room. Whoever switches that lamp on proves that the motion sensor in there is awake. Says Who finds these pairs by itself, and keeps only those that neither chance nor habit can explain.",
       "When a pair stops matching, you read it here. Nothing is ever switched on or off to try it."
     ],
     "more": "The method, the tests and the limits",
@@ -413,7 +460,7 @@
     "today": "today at {time}",
     "yesterday": "yesterday at {time}",
     "share": "Save a picture without names",
-    "share_text": "{seen} of my {known} devices were seen working by another one",
+    "share_text": "There is proof that {seen} of my {known} devices work",
     "chart": {
       "hits": "noticed",
       "misses": "not noticed",

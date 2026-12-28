@@ -14,12 +14,15 @@ How it went, and what each word promises to who reads it:
 When in doubt, the lower one. An alarm that turns out to be nothing costs the trust in all the others.
 """
 import re
+from math import comb
 
 import numpy as np
 
 from .house import DAY, DEAD, hour, words
-from .links import DERIVED, DOORS, EYES, _far, companions, copies, dimmed, find_links, slower
-from .stats import jump, least_squares, median_range, slope, slope_range, steps, survivors
+from .kinds import DOORS, EYES, PEOPLE, same_room
+from .links import DERIVED, HANDS, _far, away, clockwork, companions, copies, dimmed, facts, find_links, leads, mixed, slower, strong
+from .memory import Memory
+from .stats import calm, jump, least_squares, median_range, slope, slope_range, steps, survivors
 
 CHECKS = []
 HOUR = 3600.0
@@ -43,34 +46,44 @@ def finding(state, about, by=(), chart=None, kind=None, **values):
 
 
 class Case:
-    """What several checks share: the main meter, the loads that already have a meter, and the links. All of it found in the data."""
+    """What several checks share: the main meter, the loads that already have a meter, and the links. All of it found in the data. `memory`: what was learned in the days that Home Assistant has
+    already forgotten (see memory.py)."""
 
-    def __init__(self, home):
-        self.home = h = home
+    def __init__(self, home, memory=None):
+        self.home, self.known, self.before = home, Memory(memory), {}  # `before`: what was found yesterday, and about which devices
+        h = home
+        h.known = self.known.entities
         power = [p for p in h.find("sensor", "power") if len(h.numbers(p)[0]) > 20 * (1 if h.entities[p]["platform"] in DERIVED else h.days)]  # an estimate speaks only when the device does
         self.steps, self.pace = {p: steps(h.on_grid(p)) for p in power}, {p: self._every(p) for p in power}
         self.real = [p for p in power if h.entities[p]["platform"] not in DERIVED]
-        self.agree = {}  # (upstream, load) → slope, spread, number of steps
+        moves = [(h.who(f["entity"]), np.r_[f["start"], f["end"][np.isfinite(f["end"])]]) for f in facts(h) if f["commanded"]]
+        alone = {y: _far(h.grid[self.steps[y][0]], np.sort(np.concatenate([t for w, t in moves if w != h.who(y)] or [np.zeros(0)])), 45) for y in power}
+        self.agree = {}  # (upstream, load) → slope, spread, number of steps. Where it can, only those with nothing else switched on at the same time
         for x in power:
             for y in power:
                 k, d = self.steps[y]
                 if h.who(x) != h.who(y) and len(k) >= 8:
                     r = self.answer(x, y)
                     ok = np.isfinite(r)
+                    ok &= alone[y] if (ok & alone[y]).sum() >= 8 else True
                     if ok.sum() >= 8:
                         b = float(slope(d[ok], r[ok]))
                         self.agree[x, y] = b, float(np.median(np.abs(r[ok] - b * d[ok]) / np.abs(d[ok]))), int(ok.sum())
         self.light = [s for s in h.find("sensor", "illuminance") if len(h.numbers(s)[0]) > 20]
         self.meter = self._find_meter()
         self.meters = [self.meter] + [p for p in self.real if p != self.meter and self._same_box(p)] if self.meter else []
-        self.every, self.way, self.quiet, upstream = self._every(self.meter) if self.meter else 0.0, {}, {}, []
+        self.every, self.way, self.quiet, self.taken, self.doubts, upstream = self._every(self.meter) if self.meter else 0.0, {}, {}, {}, {}, []
+        phases = [m for m in self.meters if not self._sum_of_others(m)]
+        twice = {y for y in self.real if sum(self.feels(m, y) for m in phases) > 1}  # it hangs from one phase only: the other one hears something that always goes on with it
         for m in self.meters:  # each meter without the loads that have their own: more silence, to hear the others
-            loads = [y for y in self.real if y not in self.meters and self.feels(m, y)]
-            self.way[m] = 1 if not loads or np.median([self.agree[m, y][0] for y in loads]) > 0 else -1
-            whole = self.way[m] * h.on_grid(m)
-            self.quiet[m] = whole - sum((np.nan_to_num(h.at(y, h.grid)) for y in loads), np.zeros(len(h.grid)))
+            loads = [y for y in self.real if y not in self.meters and self.feels(m, y) and not (m in phases and y in twice)]
+            self.way[m] = self._which_way(m, loads)
+            loads = [y for y in loads if self.agree[m, y][0] * self.way[m] > 0]
+            whole, self.taken[m] = self.way[m] * h.on_grid(m), {y: np.nan_to_num(h.at(y, h.grid)) for y in loads}
+            self.quiet[m] = whole - sum(self.taken[m].values(), np.zeros(len(h.grid)))
             upstream.append((m, whole, self._every(m)))
-        self.links, self.pending, self.tried = find_links(h, self._instruments(self.real), {y: (*self.steps[y], self.pace[y]) for y in self.real if y not in self.meters}, upstream)
+            self.doubts[m] = [y for y in self.real if y not in self.meters and y not in loads and abs(self.agree.get((m, y), (1, 9, 0))[0]) > 0.3]  # neither surely felt nor surely not
+        self.links, self.pending, self.tried = find_links(h, self._instruments(self.real), {y: (*self.steps[y], self.pace[y]) for y in self.real if y not in self.meters}, upstream, way=self.way, doubts=self.doubts, taken=self.taken, known=self.known)
         self.companions = companions(h)
 
     def answer(self, x, y):
@@ -91,6 +104,16 @@ class Case:
         b, spread, _ = self.agree.get((x, y), (0, 9, 0))
         return 0.7 < abs(b) < 1.3 and spread < 0.35
 
+    def _which_way(self, m, loads):
+        """1, or -1 for a meter that counts backwards. It takes a clear proof, two loads or one that agrees very well: otherwise it is as it was yesterday. A small plug that by chance goes down when
+        the others go up must not turn a whole meter upside down."""
+        agree = [self.agree[m, y] for y in loads]
+        up, down = (sum(b * way > 0 for b, *_ in agree) for way in (1, -1))
+        clear = {way for b, spread, n in agree for way in (1, -1) if 0.85 < b * way < 1.15 and spread < 0.15 and n >= 12}
+        if len(clear) == 1:
+            return clear.pop()
+        return 1 if up >= 2 and up > 2 * down else -1 if down >= 2 and down > 2 * up else self.known.way.get(m, 1)
+
     def _same_box(self, p):
         """Three phases, or two, without a total: each one hears a part of the home. They are the same device, or parts of one that differ by a letter or a number."""
         a, b = self.home.entities[p], self.home.entities[self.meter]
@@ -99,25 +122,35 @@ class Case:
             return re.sub(r"\b[^\W\d_]?\d*\b", "", (e.get("name") or "").lower()).split()
         return self.home.who(p) == self.home.who(self.meter) or bool(a.get("parent")) and a["parent"] == b.get("parent") or bool(a.get("via")) and a["via"] == b.get("via") and bare(a) == bare(b) != []
 
+    def _sum_of_others(self, m):
+        """Some meters give the three phases and also the total."""
+        others = [self.home.on_grid(o) for o in self.meters if o != m]
+        x = self.home.on_grid(m)
+        return len(others) > 1 and bool(np.nanmedian(np.abs(x - sum(others))) < 0.1 * np.nanmedian(np.abs(x)))
+
     def _find_meter(self):
-        """The main meter: the one that repeats the steps of the plugs that measure or, without them, the one that hears more devices switch on."""
-        h = self.home
-        fresh = [x for x in self.real if h.end - h.history(x)[0][-1] < 2 * DAY]
+        """The main meter: the one that repeats the steps of the plugs that measure or, without them, the one that hears more devices switch on. If it has not answered for days, it is still the one
+        that it was yesterday."""
+        h, yesterday = self.home, self.known.meter if self.known.meter in self.real else None
+        fresh = [x for x in self.real if not away(h, x)]
         if not fresh:
-            return None
-        votes = {x: (sum(self.feels(x, y) for y in self.real), -np.mean([self.agree[x, y][1] for y in self.real if self.feels(x, y)] or [9])) for x in fresh}
+            return yesterday
+        votes = {x: (sum(self.feels(x, y) for y in self.real), x in fresh, -np.mean([self.agree[x, y][1] for y in self.real if self.feels(x, y)] or [9])) for x in {*fresh, yesterday} - {None}}
         best = max(votes, key=votes.get)
         if votes[best][0]:
             return best
-        links = find_links(h, [(p, h.on_grid(p), self._every(p), "power") for p in fresh], {})[0]
-        heard = {x: len({h.who(q["fact"]["entity"]) for q in links if q["witness"] == x}) for x in fresh}
-        best = max(heard, key=heard.get)
-        if heard[best]:
+        links = find_links(h, [(p, h.on_grid(p), self._every(p), "power") for p in fresh], {}, main=set(fresh), known=self.known)[0]
+        heard = {x: {h.who(q["fact"]["entity"]): h.entities[q["fact"]["entity"]].get("area") for q in links if q["witness"] == x} for x in fresh}
+        alone = [x for x in fresh if not any(f.split(".")[0] in ("switch", "light", "fan") for f in h.siblings(x))]
+        best = max(fresh, key=lambda x: (len(heard[x]), x in alone))
+        # the plug of the computer seems to hear the lamp of the study, because who sits there switches on both. All over the home, only the main meter does
+        if len(heard[best]) >= (2 if best in alone else 3) and len(set(heard[best].values())) > 1:
             return best
+        if yesterday:
+            return yesterday  # in a week without anybody at home nothing goes on, and the meter is still the meter
         said = [s.get("stat_rate") for s in h.energy.get("energy_sources", []) if s.get("type") == "grid"]
         names = {"house", "home", "grid", "mains", "total", "consumption", "netz", "haus", "zähler", "compteur", "maison", "meter", "huis", "casa", "rete", "generale", "red"}
-        alone = [x for x in fresh if not any(f.split(".")[0] in ("switch", "light") for f in h.siblings(x))]
-        return next((x for x in alone if x in said), None) or next((x for x in alone if words(x) & names), None)
+        return next((x for x in alone if x in said), None) or next((x for x in alone if words(x + " " + (h.entities[x].get("name") or "")) & names), None)
 
 
 # --- links -------------------------------------------------------------------------------------------------------------------------
@@ -138,42 +171,57 @@ def broken_link(x):
                 return True
         return False
     links = [q for q in links if not (q["broken"] and q["how"] != "people" and goes_on(q, "fact") and goes_on(q, "witness"))]  # both work: only this pair no longer matches
-    for q in links:  # who watches the people says nothing about the lamp they switch on
-        for s in {h.who(q["witness"])} | (set() if q["how"] == "people" and q["fact"]["cls"] not in DOORS else {h.who(q["fact"]["entity"])}):
+    for q in links:  # who watches the people says nothing about what they use, unless it is the lock of the door that opens
+        for s in {h.who(q["witness"])} | (set() if q["how"] == "people" and q["fact"]["domain"] != "lock" else {h.who(q["fact"]["entity"])}):
             (lost if q["broken"] else alive).setdefault(s, []).append(q)
     for b, v in lost.items():  # many devices that lose the same witness on the same day: they did not all break, something changed at the witness
         v = [q for q in v if h.who(q["witness"]) == b and q["how"] != "people" and h.who(q["fact"]["entity"]) != b]
-        when, theirs = [q["broken"]["when"] for q in v], {h.who(q["fact"]["entity"]): q for q in v}
-        if len(theirs) >= 2 and max(when) - min(when) < 2 * DAY and len(lost[b]) >= len(alive.get(b, [])):
+        when = np.array([q["broken"]["when"] for q in v])  # who is used once a day tells it a day late
+        near = max(((when >= t) & (when < t + 3 * DAY) for t in when), key=np.sum, default=np.zeros(0, bool))
+        if near.sum() < 0.6 * len(v):
+            continue
+        v, when = [q for q, ok in zip(v, near) if ok], np.sort(when[near])
+        theirs, kinds = {h.who(q["fact"]["entity"]): q for q in v}, {q["fact"]["domain"] for q in v}
+        others = [q for q in alive.get(b, []) if len(kinds) > 1 or q["fact"]["domain"] in kinds]  # a meter that begins to read every minute misses all the shutters, and still feels the lamps
+        if len(theirs) >= 2 and len(v) >= len(others):
             q = max(v, key=lambda q: q["n"] * (q["hit"] - q["chance"]))
             done |= {b, *theirs}
-            yield finding("warning", [q["witness"]], [q["fact"]["entity"] for q in theirs.values()], kind="common", when=min(when), n=len(theirs), before=100 * float(np.mean([q["broken"]["before"] for q in v])),
+            yield finding("warning", [q["witness"]], [q["fact"]["entity"] for q in theirs.values()], kind="common", when=float(when[len(when) // 2]), n=len(theirs), before=100 * float(np.mean([q["broken"]["before"] for q in v])),
                           after=100 * float(np.mean([q["broken"]["after"] for q in v])), which=", ".join(h.name(q["fact"]["entity"]) for q in list(theirs.values())[:4]) + ("…" if len(theirs) > 4 else ""))
     for q in sorted((q for q in links if q["broken"]), key=lambda q: q["broken"]["when"]):
         a, b = h.who(q["fact"]["entity"]), h.who(q["witness"])
         blame = {s: len(lost[s]) / (len(lost[s]) + sum(v["times"][-1] > q["broken"]["when"] for v in alive.get(s, []))) for s in (a, b) if s in lost}
         if q["how"] != "people" and still_speaks(h, q["witness"], q["broken"]["when"]):
             blame[b] /= 2  # it still measures the rest of the home, so it works
-        if q["how"] == "people" and q["fact"]["cls"] not in DOORS:
-            blame[a] = 0  # seen only by who watches the people: this says nothing about the device, the suspect is the watcher
+        if q["how"] == "people" and q["fact"]["domain"] != "lock":
+            if not q["broken"]["silent"] and blame.get(b, 0) <= 0.5:
+                continue  # it still notices most of the others: somebody uses this one in another way
+            blame[a] = 0  # this says nothing about the device, the suspect is the watcher
         sure = abs(blame[a] - blame[b]) > 0.25
         s = a if blame[a] >= blame[b] else b
         if s in done:
             continue
         done.add(s)
-        worst = max((v for v in lost[s]), key=lambda v: v["n"] * (v["hit"] - v["chance"])) if sure else q
+        worst = max((v for v in lost[s]), key=lambda v: v["broken"]["n_after"] * v["broken"]["before"] if v["how"] == "people" else v["n"] * (v["hit"] - v["chance"])) if sure else q
         w, its = worst["broken"], s == h.who(worst["fact"]["entity"])
         about = worst["fact"]["members"] if its else [worst["witness"]]
-        wanted = its and worst["fact"]["domain"] == "switch" or not its and "camera" in (h.entities[about[0]].get("domains") or ())  # there may be nothing plugged in any more, and a camera may have been told to look away
-        proven = sure and not w["sometimes"] and not wanted and (its if worst["how"] != "people" else not awake(h, about[0], w["when"]))  # habits change: who watches people is broken only if it sees nothing at all
+        proven = sure and not w["sometimes"] and nobody_wanted(x, worst, its, lost[s])
+        eye = "eye" if w["silent"] else "eye_less"
         yield finding("fault" if proven else "warning", about, [worst["witness"] if its else worst["fact"]["entity"]],
-                      kind="either" if not sure else "together" if its and len(worst["fact"]["members"]) > 1 else "sometimes" if w["sometimes"] else "eye" if worst["how"] == "people" else "deaf" if not its else None, how=worst["how"], lux=worst["witness"] in x.light, when=w["when"], before=100 * w["before"], after=100 * w["after"], n_before=w["n_before"], n_after=w["n_after"], chance=100 * worst["chance"], links=len(lost[s]),
+                      kind="mirror" if worst["how"] == "mirror" and its else "either" if not sure else "together" if its and len(worst["fact"]["members"]) > 1 else "sometimes" if w["sometimes"] else eye if worst["how"] == "people" else "deaf" if not its else None, how=worst["how"], pair=[worst["fact"]["entity"], worst["witness"]], size=worst["value"], lux=worst["witness"] in x.light, when=w["when"], before=100 * w["before"], after=100 * w["after"], n_before=w["n_before"], n_after=w["n_after"], chance=100 * worst["chance"], links=len(lost[s]),
                       chart=dict(type="hits", t=worst["times"], h=worst["hits"], when=w["when"], chance=worst["chance"]))
 
 
-def awake(h, e, when):
-    """Has a sensor noticed anything after that moment?"""
-    return any(np.any((h.periods(f)[2] == "on") & (h.periods(f)[0] > when)) for f in [e, *h.siblings(e)] if h.entities[f].get("class") in EYES | DOORS)
+def nobody_wanted(x, q, its, lost):
+    """Is it surely broken? A plug may have nothing in it any more, a boiler may be off for the summer, a lamp may have a much smaller bulb, a camera may have been told to look away."""
+    h, domain, w = x.home, q["fact"]["domain"], q["broken"]
+    if q["how"] == "people":  # habits change: who watches people is broken only if it sees nothing at all, while others see that somebody is at home
+        return not its and "camera" not in (h.entities[q["witness"]].get("domains") or ()) and any(v["broken"]["sure"] for v in lost if v["how"] == "people" and v["witness"] == q["witness"])
+    if not its or not still_speaks(h, q["witness"], w["when"]):  # a witness that speaks less than before may have missed it
+        return False
+    if domain == "light":  # not even the smallest bulb would leave so little. Or it is both dark and without current
+        return q["witness"] in x.real and w["most"] < 3 or len({v["witness"] in x.light for v in lost if v["broken"] and not v["broken"]["sometimes"]}) == 2
+    return domain == "cover"
 
 
 def still_speaks(h, e, when):
@@ -185,23 +233,23 @@ def still_speaks(h, e, when):
 
 @check("never_seen")
 def never_seen(x):
-    """The witness sees every other device of this kind, but never this one: it was already broken when the history began."""
+    """The witness sees the others like it, but never this one: a blind that was already broken when the history began. Of a lamp that the light sensor of its room
+    never sees there is less to say: it may be small, or behind the television."""
     h, done = x.home, set()
     felt = {p["fact"]["entity"] for p in x.links if p["how"] != "people" and not p["broken"] and len(p["fact"]["members"]) == 1}  # somebody else feels them: they work
     for q in x.tried:
         f = q["fact"]
-        if q["valid"] or q["once"] or q["n"] < 10 or len(f["members"]) > 1 or f["entity"] in felt | done or not (f["domain"] in ("cover", "climate") and q["witness"] in x.meters or f["domain"] == "light" and q["witness"] in x.light) or q["how"] == "mirror":
+        if h.who(f["entity"]) in x.before.get("broken_link", ()) or q["valid"] or q["once"] or q["weak"] or q["n"] < 10 or len(f["members"]) > 1 or f["entity"] in felt | done or not (f["domain"] == "cover" and q["witness"] in x.meters or f["domain"] == "light" and q["witness"] in x.light and same_room(h, f["entity"], q["witness"])) or q["how"] == "mirror":
             continue
-        room = h.entities[f["entity"]].get("area")
-        if f["domain"] == "light" and (room is None or h.entities[q["witness"]].get("area") != room):
-            continue  # a light sensor answers only for its own room
+        if any(h.entities[e].get("class") == "battery" for e in h.siblings(f["entity"])):
+            continue  # a motor with a battery of its own leaves no trace on the meter
         peers = [p for p in x.links if p["witness"] == q["witness"] and p["how"] == q["how"] and p["fact"]["domain"] == f["domain"] and not p["broken"] and len(p["fact"]["members"]) == 1
-                 and (f["domain"] != "light" or h.entities[p["fact"]["entity"]].get("area") == room)]
-        # one shutter is like another; two thermostats may start very different machines, so one alone is not enough. And no other meter must have felt it: there may be two of them, or three phases
-        if len(peers) >= (2 if f["domain"] == "climate" else 1) and max(p["high"] for p in x.tried if p["fact"] is f and p["how"] == q["how"] and (p is q or p["witness"] in x.real and q["witness"] in x.real)) < (0.15 if len(peers) == 1 else 0.35) * min(p["low"] for p in peers):
+                 and (f["domain"] == "light" or h.entities[p["fact"]["entity"]]["platform"] == h.entities[f["entity"]]["platform"])]
+        # one shutter is like another of the same make. And no other meter must have felt it: there may be two of them, or three phases
+        if peers and max(p["high"] for p in x.tried if p["fact"] is f and p["how"] == q["how"] and (p is q or p["witness"] in x.real and q["witness"] in x.real)) < (0.15 if len(peers) == 1 else 0.35) * min(p["low"] for p in peers):
             done.add(f["entity"])
-            yield finding("warning", f["members"], [q["witness"]], n=q["n"], value=q["value"], most=q["high"], least=min(p["value"] for p in peers), top=max(p["value"] for p in peers), peers=len(peers),
-                          unit="W" if q["witness"] in x.real else "lx")
+            dark = f["domain"] == "light"
+            yield finding("note" if dark else "warning", f["members"], [q["witness"]], kind="dark" if dark else None, n=q["n"], value=q["value"], most=q["high"], least=min(p["value"] for p in peers), peers=len(peers), unit="lx" if dark else "W")
 
 
 @check("weaker")
@@ -219,15 +267,16 @@ def weaker(x):
 
 @check("wrong_room")
 def wrong_room(x):
-    """A lamp that is seen mostly from another room: its name or its area is wrong."""
+    """A lamp that only the light sensor of another room sees, while the one of its own room is awake: its name or its area is wrong."""
     h, lamps = x.home, {}
-    for q in x.links:
-        if q["witness"] in x.light and q["fact"]["domain"] in ("light", "switch") and len(q["fact"]["members"]) == 1:
+    for q in x.tried:
+        if q.get("elsewhere") and q["fact"]["domain"] in ("light", "switch") and len(q["fact"]["members"]) == 1 and strong(q["hit"], q["chance"]) and not leads(h, q):
             lamps.setdefault(q["fact"]["entity"], []).append(q)
     for e, v in lamps.items():
         best = max(v, key=lambda q: q["value"])
         here, there = h.entities[e].get("area"), h.entities[best["witness"]].get("area")
-        if here and there and here != there and any(h.entities[s].get("area") == here for s in x.light) and not any(h.entities[q["witness"]].get("area") == here for q in v):
+        own = [q for q in x.links if q["witness"] in x.light and h.entities[q["witness"]].get("area") == here]
+        if here and there and own and not any(e in q["fact"]["members"] for q in own):
             yield finding("warning", best["fact"]["members"], [best["witness"]], value=best["value"], area=here, real=there, hit=100 * best["hit"])
 
 
@@ -249,8 +298,8 @@ def stopped(x):
         runs = (until - up)[i < len(down)]
         if not len(runs):
             continue
-        away = [(a, b) for a, b, s in zip(*h.periods(y)) if s in DEAD] + [r for r in h.restarts if r[1] - r[0] > 600]
-        rest = [b - a for a, b in zip(up[:-1], up[1:]) if b - a < HOUR or not any(p < b and q > a for p, q in away)]
+        away = sorted([(a, b) for a, b, s in zip(*h.periods(y)) if s in DEAD] + [r for r in h.restarts if r[1] - r[0] > 600])
+        rest = [b - a if b - a < HOUR else answering(a, b, away) for a, b in zip(up[:-1], up[1:])]
         if max(rest) > 6 * HOUR or up[-1] - up[0] < 5 * DAY:
             continue  # it sleeps at night: people start it, or a timer
         watts = h.on_grid(y)
@@ -266,10 +315,20 @@ def stopped(x):
         bad = now > (max(DAY, 3 * usual) if working else max(6 * HOUR, 3 * usual))
         if last > h.end - 60 and not bad:
             continue  # it is the plug that does not answer
-        steady = max(rest) < 6 * np.median(rest)  # a fridge keeps its rhythm. What follows the weather, like a dehumidifier, may simply have nothing to do
-        yield finding("ok" if not bad else "fault" if steady and not working else "warning", [y], kind=None if not bad else "runs" if working else "off" if off else None, hours=sum(parts) / HOUR, usual=usual / HOUR,
+        each = np.histogram(up, np.arange(up[0], up[-1], DAY))[0] if up[-1] - up[0] > 2 * DAY else np.zeros(1)
+        steady = max(rest) < 6 * np.median(rest) and each.min() > 0.5 * each.max()  # a fridge does the same every day. What follows the weather, like a heat pump, may simply have nothing to do
+        yield finding("ok" if not bad else "note" if not steady else "warning" if working else "fault", [y], kind=None if not bad else "runs" if working else "off" if off else None, hours=sum(parts) / HOUR, usual=usual / HOUR,
                       per_day=len(up) / ((up[-1] - up[0]) / DAY), limit=max(6 * HOUR, 3 * max(rest)) / HOUR,
                       chart=week(h, up, until, red=up[-1] if working else None, silence=None if working else until[-1]) if bad else None)
+
+
+def answering(a, b, away):
+    """The longest stretch from a to b in which nothing was missing: whatever started in there would have been seen."""
+    best = 0.0
+    for p, q in away:
+        if q > a and p < b:
+            best, a = max(best, p - a), max(a, q)
+    return max(best, b - a)
 
 
 def week(h, a, b, red=None, silence=None):
@@ -332,7 +391,8 @@ def water(x):
 # --- electricity -------------------------------------------------------------------------------------------------------------------
 @check("meters")
 def meters(x):
-    """Two instruments that measure the same load must tell the same step. An estimate must look like the truth."""
+    """Two instruments that measure the same load must tell the same step. An estimate must look like the truth. A plug that measures wrong is wrong by the same amount every time: if there is
+    no such amount the cause is another, for example a meter that feels the current only, and is confused by motors."""
     h, out = x.home, []
     moves = {}
     for e in h.find(("light", "switch", "fan", "cover", "media_player")):
@@ -345,7 +405,8 @@ def meters(x):
             continue
         meter = x.meter if heard.get(x.meter, 0) > 0.3 else max(heard, key=heard.get)  # its own phase
         k, d = x.steps[y]
-        t, r, estimate, mine = h.grid[k], x.way[meter] * x.answer(meter, y), y not in x.real, h.who(y)
+        estimate = y not in x.real
+        t, r, mine = h.grid[k], jump(x.quiet[meter], k, slower(x.pace[meter], x.pace[y])) if estimate else x.way[meter] * x.answer(meter, y), h.who(y)
         if estimate:  # whose estimate is it? If it follows no command it is of no device (the forecast of the panels, for example)
             follows = {w: 1 - np.mean(_far(t, m, 25)) for w, m in moves.items()}
             mine = max(follows, key=follows.get, default=None)
@@ -353,21 +414,32 @@ def meters(x):
                 continue
         others = np.sort(np.concatenate([np.zeros(0)] + [m for w, m in moves.items() if w != mine]))
         ok = np.isfinite(r) & _far(t, others, 45)  # who switches on the plug often switches on a lamp too
+        if estimate:
+            ok &= ~mixed(h, t, x.doubts[meter])
+        else:
+            ok &= calm(h.on_grid(meter), k, slower(x.pace[meter], x.pace[y])) < np.maximum(0.15 * np.abs(d), 8)
         if ok.sum() < 12:
             continue
         b, lo, hi, there, here = gathers(r[ok] / d[ok])
+        if not estimate and there < 0.6 * np.sum(r[ok] / d[ok] > 0.1):
+            continue
         if estimate and ok.sum() >= 30:  # an estimate is often wrong by a different amount each time, so it does not gather anywhere: here the mean says more
             q = slope_range(d[ok], r[ok])
             if 0.05 < q[1] and q[2] < 0.5:
                 (b, lo, hi), there, here = q, ok.sum(), 0
         if there < max(6, 0.15 * ok.sum()):
             continue  # the main meter does not feel this load, or not clearly: another line, not a fault
-        off = (hi < 0.8 or lo > 1.25) and there - here > 3 * np.sqrt(there + here)
+        off = (hi < 0.8 or lo > 1.25) and there - here > 3 * np.sqrt(there + here) and here < 0.2 * there  # if they often agree it measures right, and somebody often switches on something else too
         if not off and not 0.8 <= b <= 1.25:
             continue  # neither right nor surely wrong
         i = np.argsort(-np.abs(d[ok]))[:120]
-        out.append(finding("warning" if off else "ok", [y], [meter], kind="estimate" if off and estimate else None, n=int(ok.sum()), ratio=b, off=100 * abs(b - 1), times=1 / max(b, 0.02), low=lo, high=hi,
+        out.append(finding("ok" if not off else "note" if estimate else "warning", [y], [meter], kind="estimate" if off and estimate else None,  # a wrong estimate breaks nothing, and may be a hood that goes on with the lamp
+                            n=int(ok.sum()), ratio=b, off=100 * abs(b - 1), times=1 / max(b, 0.02), low=lo, high=hi,
                            chart=dict(type="points", x=d[ok][i], y=r[ok][i], line=b, ideal=1.0, xlabel="step_plug", ylabel="step_meter")))
+    right = {r["by"][0] for r in out if r["state"] == "ok"}
+    for r in out:
+        if r["state"] != "ok" and not r["kind"] and r["by"][0] not in right:
+            r["kind"] = "pair"  # nobody else says that this meter is right
     for meter in dict.fromkeys(r["by"][0] for r in out):  # plugs that are all wrong by the same amount agree with each other: the odd one is the meter
         mine = [r for r in out if r["by"][0] == meter]
         real = [r for r in mine if r["about"][0] in x.real]
@@ -545,9 +617,10 @@ def precursors(x, when, every, skip):
 # --- sensors -----------------------------------------------------------------------------------------------------------------------
 @check("blind")
 def blind(x):
-    """A motion sensor that never changes while its device keeps answering: it is on, but it does not see. Or one that sees somebody day and night."""
+    """A motion sensor that never changes while its device keeps answering. If somebody uses what is in its room it is odd, otherwise nobody may have been there. Or
+    one that sees somebody day and night."""
     h, per = x.home, {}
-    for e in h.find("binary_sensor", tuple(EYES), test=lambda e: e["platform"] not in DERIVED):
+    for e in h.find("binary_sensor", tuple(PEOPLE), test=lambda e: e["platform"] not in DERIVED):
         if h.watched(e) >= 7:
             per.setdefault(h.who(e), []).append((e, int(np.sum(h.periods(e)[2] == "on")), h.alive(e)))
     for v in per.values():
@@ -557,9 +630,22 @@ def blind(x):
             yield finding("warning", list(stuck), kind="stuck", days=(h.end - max(stuck.values())) / DAY, when=max(stuck.values()))
         elif events:
             yield finding("ok", [e for e, *_ in v], n=events, per_day=events / days)
-        elif max(a for *_, a in v) > 0.7:
+        elif max(a for *_, a in v) > 0.7 and h.who(v[0][0]) not in x.before.get("broken_link", ()):  # of who noticed people until some day, that is what must be said
             alarm = [f for f in h.siblings(v[0][0]) if h.entities[f].get("class") in ALARMS and list(h.periods(f)[2][-1:]) == ["on"]]
-            yield finding("fault" if alarm else "warning", [e for e, *_ in v], alarm, kind="tamper" if alarm else None, days=days)
+            by, n = somebody(h, v[0][0])
+            yield finding("fault" if alarm else "warning" if by else "note", [e for e, *_ in v], alarm or by, kind="tamper" if alarm else None if by else "quiet", days=days, n=n)
+
+
+def somebody(h, e):
+    """Who proves that there was somebody in the room of a sensor: the lamp, the switch or the door that was used most, and how many times. At all hours, or a timer did it."""
+    best, most = [], 0
+    for f in facts(h):
+        if (f["domain"] in HANDS or f["cls"] in DOORS) and h.who(f["entity"]) != h.who(e) and same_room(h, e, f["entity"]):
+            t = f["start"] if f["cls"] in DOORS else f["start"][~clockwork(f["start"], h.days)]
+            t = t[np.diff(t, prepend=-1e9) > 600]
+            if len(t) >= max(10, most + 1) and len({int(hour(q)) for q in t}) >= 5:
+                best, most = [f["entity"]], len(t)
+    return best, most
 
 
 @check("alarm")
@@ -580,22 +666,36 @@ def alarm(x):
 
 @check("twins")
 def twins(x):
-    """Two entities of the same device that say opposite things about the same door."""
+    """Two entities of the same device that used to open and close together, until one of them stopped. A fridge has more than one door: only who followed another one
+    for a while has shown that it speaks of the same door. Who never did speaks of something else."""
     h = x.home
-    for e in h.find("sensor", test=lambda e: not e.get("unit")):
-        s = h.periods(e)[2]
-        said = set(s) - set(DEAD)
-        doors = [f for f in h.siblings(e) if h.entities[f].get("class") in DOORS and len(h.periods(f)[0]) > 10]
-        if not said or not said <= {"open", "closed", "ajar", "locked"} or not doors:
-            continue
-        g = h.grid[::6]
 
-        def at(q):
-            t, _, v = h.periods(q)
-            return v[np.maximum(np.searchsorted(t, g, side="right") - 1, 0)]
-        one, two = np.isin(at(e), ("open", "ajar", "on")), np.any([at(f) == "on" for f in doors], 0)
-        off = 100 * float(np.mean(one != two))
-        yield finding("warning" if off > 5 else "ok", [e], doors, off=off, one=h.entities[e]["name"], two=[h.entities[f]["name"] for f in doors], more=max(float(np.mean(one & ~two)), float(np.mean(two & ~one))) * 100, first=bool(np.mean(one & ~two) >= np.mean(two & ~one)))
+    def turns(e):
+        """When it opened (1) and when it closed (-1)."""
+        a, _, s = h.periods(e)
+        a, s = a[~np.isin(s, DEAD)], s[~np.isin(s, DEAD)]
+        opened = np.isin(s, ("open", "ajar", "on")).astype(int)
+        return a[1:][np.diff(opened) != 0], np.diff(opened)[np.diff(opened) != 0]
+
+    def followed(p, q):
+        """Which turns of p have one of q, in the same direction, within half a minute."""
+        return np.logical_or.reduce([(p[1] == way) & ~_far(p[0], np.sort(q[0][q[1] == way]), 30) for way in (1, -1)])
+    for e in h.find("sensor", test=lambda e: not e.get("unit")):
+        said = set(h.periods(e)[2]) - set(DEAD)
+        if not said or not said <= {"open", "closed", "ajar", "locked"}:
+            continue
+        one = turns(e)
+        doors = [f for f in h.siblings(e) if h.entities[f].get("class") in DOORS and followed(turns(f), one).sum() >= 6]
+        if not doors:
+            continue
+        two = tuple(np.concatenate(q) for q in zip(*(turns(f) for f in doors)))
+        until = two[0][followed(two, one)].max()  # the last time that they agreed
+        if min(np.mean(followed(p, q)[p[0] <= until]) for p, q in ((one, two), (two, one))) < 0.8:
+            continue
+        since = [int(np.sum((t > until + 60) & (way == 1))) for t, way in (one, two)]
+        stuck = max(since) >= 3 and min(since) == 0 and h.end - until > DAY
+        still, moves = (e, doors[0]) if since[0] == 0 else (doors[0], e)
+        yield finding("warning" if stuck else "ok", [e], doors, n=max(since), when=float(until), still=still, one=h.entities[still]["name"], two=h.entities[moves]["name"], first=h.periods(still)[2][-1] in ("open", "ajar", "on"))
 
 
 @check("absent")
@@ -607,6 +707,8 @@ def absent(x):
             per.setdefault(h.who(e), []).append(e)
     for who, entities in per.items():
         alive = {e: h.alive(e) for e in entities}
+        if who in x.before.get("gone", ()):
+            continue  # it did answer, before the history began
         if max(alive.values()) < 0.02:
             if who in h.entities or {e.split(".")[0] for e in entities} <= {"media_player", "remote"}:
                 notes.append(entities[0])
@@ -639,15 +741,27 @@ def silent(x):
             if len(quiet) > 20 and len(t) > 20:
                 per.setdefault(h.who(e), []).append(dict(e=e, longest=quiet.max(), when=since[int(np.argmax(quiet))], usual=np.percentile(quiet[:-1], 99), now=quiet[-1], limit=patience(quiet[:-1], 12 * HOUR, 3),
                                                          same=h.end - t[-1], bored=patience(np.diff(t), 48 * HOUR, 4)))
+    quiet = []
     for v in per.values():
         best, still, now = min(v, key=lambda q: q["longest"]), min(v, key=lambda q: q["same"]), min(q["now"] for q in v)  # one live measure is enough to call the sensor alive, and one that changes is enough to say that it is not stuck
         about, usual, limit = [q["e"] for q in v], best["usual"], best["limit"]
         if now > limit:
-            yield finding("fault", about, kind="now", hours=now / HOUR, usual=usual / HOUR, limit=limit / HOUR)
+            quiet.append((h.end - now, usual, finding("fault" if now > 2 * limit else "warning", about, kind="now", hours=now / HOUR, usual=usual / HOUR, limit=limit / HOUR)))
         elif still["same"] > still["bored"]:
             yield finding("warning", about, kind="stuck", hours=still["same"] / HOUR, limit=limit / HOUR)
         else:
             yield finding("note" if best["longest"] > 2 * max(12 * HOUR, 3 * usual) else "ok", about, hours=best["longest"] / HOUR, usual=usual / HOUR, when=float(best["when"]), limit=limit / HOUR)
+    quiet.sort(key=lambda q: q[0])
+    while quiet:  # when a hub dies, all its sensors speak for the last time within one of their pauses: one story, not ten
+        same, until = [quiet[0]], quiet[0][0] + quiet[0][1]
+        for q in quiet[1:]:
+            if q[0] <= until:
+                same, until = same + [q], min(until, q[0] + q[1])
+        quiet = [q for q in quiet if all(q is not s for s in same)]
+        if len(same) == 1:
+            yield same[0][2]
+        else:
+            yield finding("fault" if any(q["state"] == "fault" for *_, q in same) else "warning", [e for *_, q in same for e in q["about"]], kind="together", n=len(same), hours=(h.end - same[-1][0]) / HOUR, limit=max(q["values"]["limit"] for *_, q in same))
 
 
 def patience(gaps, least, times):
@@ -745,38 +859,43 @@ def stuck_relay(x):
         mine = [p for p in h.siblings(e) if p in x.real]
         if len(mine) != 1 or any(f.split(".")[0] in ("switch", "light") and not h.entities[f].get("category") for f in h.siblings(e)):
             continue
-        a, b, s = h.periods(e)
-        off = (s == "off") & (b - a > 300)
-        if off.sum() >= 3:
-            t = h.numbers(mine[0])[0]
-            with np.errstate(all="ignore"):
-                w = np.array([np.median(h.at(mine[0], np.linspace(q + 120, r - 5, 12))) for q, r in zip(a[off], b[off])])
-            told = np.array([np.any((t > q + 30) & (t < r - 5)) for q, r in zip(a[off], b[off])])  # many plugs write nothing more once they are off, and the last number stays
+        w, told = while_off(h, e, mine[0])
+        if len(w) >= 3:
             cut = w < 5
             since = len(cut) - 1 - int(np.argmax(cut[::-1])) if cut.any() else -1  # the last time that it cut the power
             if since >= 2 and np.mean(cut[: since + 1]) > 0.9:
-                yield finding("fault" if len(cut) - since > 3 and told[since + 1:].all() else "ok", [e], mine, watts=float(np.nanmedian(w[-3:])), n=int(off.sum()))
+                yield finding("fault" if len(cut) - since > 3 and told[since + 1:].all() else "ok", [e], mine, watts=float(np.nanmedian(w[-3:])), n=len(w))
+
+
+def while_off(h, e, meter):
+    """How many watts still went through a plug each time that it was off, and whether it said so then: many write nothing more once they are off, and the last number stays."""
+    a, b, s = h.periods(e)
+    off, t = (s == "off") & (b - a > 300), h.numbers(meter)[0]
+    with np.errstate(all="ignore"):
+        w = np.array([np.median(h.at(meter, np.linspace(q + 120, r - 5, 12))) for q, r in zip(a[off], b[off])])
+    return w, np.array([np.any((t > q + 30) & (t < r - 5)) for q, r in zip(a[off], b[off])])
 
 
 @check("heating")
 def heating(x):
-    """When a thermostat calls, does the room really get warmer (or cooler)?"""
+    """When a thermostat calls, does the room really get warmer (or cooler)? To say yes it must do so during the call, more often than a coin would. To say no it must
+    not even do it in the four hours after: a warm floor takes its time."""
     h = x.home
     for e in h.find("climate"):
         a, b, s = h.periods(e, 1)
-        r = []
+        during, after = [], []
         for way, name in ((1, "heating"), (-1, "cooling")):
             for i in np.where((s == name) & (b - a > 1.5 * HOUR))[0]:
-                end = min(b[i], a[i] + 6 * HOUR)
-                v = h.at(e, np.array([a[i], end]), 2)
-                r.append(way * (v[1] - v[0]) / ((end - a[i]) / HOUR))
-        r = np.array([q for q in r if np.isfinite(q)])
-        moved = r[r != 0]  # a floor that only keeps the room warm moves nothing, and does its job
-        if len(r) >= 5 and len(moved):
-            right = 100 * float(np.mean(moved > 0))
-            state = "ok" if right >= 75 and len(moved) >= 0.4 * len(r) else "warning" if right < 40 and len(moved) >= 5 else None
-            if state:
-                yield finding(state, [e], [e], n=len(moved), degrees=float(np.median(moved)), right=right)
+                v = way * (h.at(e, np.arange(a[i], min(b[i] + 4 * HOUR, h.end), 600.0), 2) - h.at(e, a[i: i + 1], 2))
+                if np.isfinite(v).all():
+                    during.append(v[min(len(v) - 1, int(min(b[i] - a[i], 6 * HOUR) // 600))])
+                    after.append(v.max())
+        moved = np.array([q for q in during if q != 0])  # a floor that only keeps the room warm moves nothing, and does its job
+        k, n = int(np.sum(moved > 0)), len(moved)
+        if n >= 0.4 * len(during) and k >= 0.75 * n and n and sum(comb(n, i) for i in range(k, n + 1)) < 0.01 * 2**n:
+            yield finding("ok", [e], [e], n=n, right=100 * k / n)
+        elif len(after) >= 8 and np.mean(np.array(after) > 0) < 0.4 and k < 0.4 * n:
+            yield finding("warning", [e], [e], n=len(after), right=100 * float(np.mean(np.array(after) > 0)))
 
 
 # --- energy ------------------------------------------------------------------------------------------------------------------------

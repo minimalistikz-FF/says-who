@@ -99,8 +99,10 @@ class Test:
                             session.flush()
                             known[text] = attributes.attributes_id
                         rows.append(dict(metadata_id=meta.metadata_id, state=value, attributes_id=known[text], last_updated_ts=float(t), last_reported_ts=float(t), origin_idx=0))
+                    session.commit()  # little by little: the recorder has its own things to write
                 for i in range(0, len(rows), 5000):
                     session.execute(insert(States), rows[i: i + 5000])
+                    session.commit()
                 return len(rows)
         print("      %d states written" % await get_instance(self.hass).async_add_executor_job(write), flush=True)
         if hasattr(dr.async_get(self.hass), "async_get_or_create_child"):  # a device inside another one, new in 2026
@@ -167,6 +169,10 @@ class Test:
             return
         check("Home Assistant did not notice: %.1f s of work, never late by more than %.2f s" % (took, max(late)), max(late) < 0.7, sorted(late)[-3:])
         d = examiner.diagnosis
+        kept = {name: Path(hass.config.path(".storage", name)) for name in ("says_who", "says_who.ignored", "says_who.memory")}
+        main, learned = await hass.async_add_executor_job(lambda: [kept[name].read_text(encoding="utf-8") for name in ("says_who", "says_who.memory")])
+        memory = json.loads(learned)["data"]
+        check("what it learned is put aside for tomorrow: %d pairs, %d kB" % (len(memory["pairs"]), len(learned) // 1000), len(memory["pairs"]) > 5 and "memory" not in d and "memory" not in json.loads(main)["data"], memory)
         check("no check stumbled", not [f for f in d["findings"] if f["state"] == "error"], [f["values"] for f in d["findings"] if f["state"] == "error"])
         # a minute has passed, and a witness on the edge may have changed its mind
         found, wanted = ({(f["code"], f["state"], *f["about"]) for f in x["findings"]} for x in (d, expected))
@@ -220,7 +226,7 @@ class Test:
             return
         await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
-        check("removed: no page, no diagnosis, no sensors", "says-who" not in hass.data["frontend_panels"] and not [name for name in ("says_who", "says_who.ignored") if Path(hass.config.path(".storage", name)).exists()] and not [s for s in hass.states.async_all("sensor") if "says_who" in s.entity_id])
+        check("removed: no page, no diagnosis, no sensors", "says-who" not in hass.data["frontend_panels"] and not [name for name, path in kept.items() if path.exists()] and not [s for s in hass.states.async_all("sensor") if "says_who" in s.entity_id])
 
 
 def main():

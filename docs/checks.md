@@ -12,11 +12,15 @@ You do not choose them. Each check looks for the sensors that it needs, and if t
 
 When in doubt, the lower one. An alarm that turns out to be nothing costs the trust in all the others. And if there is a good reason, press *Ignore*: it comes back only if it gets worse, or if it was solved and happens again after a week.
 
+**Ask every sentence how it knows.** Each line of the page names who noticed, and when. A witness is accepted only if it could physically notice: the meter of the whole home feels everything, but a light sensor, a motion sensor or a door speaks only for the room it is in. [Who can be a witness](how-it-works.md#could-it-notice)
+
+**An alarm stays until there is good news.** Home Assistant forgets after ten days, and a lamp that died two weeks ago is still dead. So Says Who keeps the evidence for thirty days, and what it found stays on the page until something notices the device again, or until you ignore it. After a repair, use the device a few times and press *Check now*.
+
 | [Does it really work?](#does-it-really-work) | [Current, water and energy](#current-water-and-energy) | [Is it still there?](#is-it-still-there) | [Can you believe it?](#can-you-believe-it) | [Is somebody looking after it?](#is-somebody-looking-after-it) |
 | --- | --- | --- | --- | --- |
 | [Broken in silence](#broken-in-silence) | [Meters that lie](#meters-that-lie) | [Went away](#went-away) | [Blind](#blind) | [Low battery](#low-battery) |
 | [Never worked](#never-worked) | [Weak electric line](#weak-electric-line) | [Went silent](#went-silent) | [Two answers](#two-answers) | [Forgotten alarm](#forgotten-alarm) |
-| [Weaker](#weaker) | [Voltage out of range](#voltage-out-of-range) | [Never answered](#never-answered) | [Thermometers that disagree](#thermometers-that-disagree) | [Automations always off](#automations-always-off) |
+| [Weaker](#weaker) | [Voltage out of range](#voltage-out-of-range) | [Does not answer](#does-not-answer) | [Thermometers that disagree](#thermometers-that-disagree) | [Automations always off](#automations-always-off) |
 | [Wrong room](#wrong-room) | [Water that never stops](#water-that-never-stops) | [Drops off](#drops-off) | [Counters that jump](#counters-that-jump) | [Old backup](#old-backup) |
 | [No longer starts, or never stops](#no-longer-starts-or-never-stops) | [Tired solar battery](#tired-solar-battery) | | [Faults, and what comes before](#faults-and-what-comes-before) | |
 | [Heating with no effect](#heating-with-no-effect) | [Welded relay](#welded-relay) | | | |
@@ -32,33 +36,45 @@ At the end: [write your own](#write-your-own).
 
 *Something that used to work, and stopped, while it still says that all is well.* This is the heart of Says Who.
 
-> **Living room light says it is on, but draws no power.** Until 11 Dec, 19:40, Main meter felt it switch on 94 times out of 100. Since then 4 out of 100, over 25 uses: no more than by chance.
+> **Living room light says it is on, but Main meter no longer feels it.** Until 11 Dec, 19:40, Main meter felt it switch on 94 times out of 100. Since then 4 out of 100, over 25 uses: no more than by chance.
 
 Or, when it still works at times:
 
 > **Hallway light works only now and then.** Until 9 Dec, 07:12, Main meter noticed it 97 times out of 100. Since then 46 out of 100, over 41 uses: far fewer, and still more than by chance.
 
 - **For** lights, blinds and shutters, heating, plugs, fans, valves, appliances, televisions, locks, motion sensors: everything that has a witness.
-- **Needs** at least one witness: a meter, a light sensor, a motion sensor, a door.
-- **Speaks when** the witness stops noticing, and this is a thousand times more likely with a fault than without. [Here is the formula](how-it-works.md#when-is-it-broken). It takes at least six tries before and three after (each time it goes on is a try, and so is each time it goes off). For a device that works now and then it takes a few dozen.
-- ***Not working*** only when it is sure who broke. A plug is *worth a look*, because there may be nothing plugged into it any more. So is a motion sensor that still notices somebody now and then: habits change.
-- **Finds the culprit.** If several devices lose the same witness within two days they have not all broken together, and there is one line about the witness:
+- **Needs** at least one witness: a meter, a light sensor in the same room, or, for a motion sensor, something that people use in the same room.
+- **Speaks when** the witness stops noticing, and this is a thousand times more likely with a fault than without. [Here is the formula](how-it-works.md#when-is-it-broken). It takes at least six tries before and three after, in three different hours and over more than a day. Each time it goes on is a try, and so is each time it goes off, but of the same hour only three count. For a device that works now and then it takes a few dozen.
+- ***Not working*** only when it is sure who broke, and nobody can have wanted it:
+  - **a blind** whose motor no longer draws power;
+  - **a lamp** that surely draws less than 3 W, or that is both dark for the light sensor and without current for the meter;
+  - **a motion sensor** that has noticed nobody at all since a certain moment, while people kept using its room.
+- *Worth a look* for all the rest: there may be nothing plugged into that plug any more, the heating may be off for the summer, a camera may have been told to look away.
+- **Finds the culprit.** If several devices lose the same witness within three days they have not all broken together, and there is one line about the witness:
 
 > **Main meter no longer notices 6 devices.** Until 14 Dec, 18:05 it noticed Kitchen blind, Study fan heater, Bathroom light, Television… when they worked, 88 times out of 100. Since then 7. They have probably not all broken on the same day: something changed at Main meter.
 
 - **Leaves alone** a device covered by a new noise, a lamp that you began to dim, and two devices that no longer match while both still do their job.
 - **Cannot tell** a dead lamp from one that got a much smaller bulb, when the only witness is the meter.
 
+**The motion sensors have rules of their own**, because the witness is not a measure, it is you:
+
+> **Study motion no longer notices people.** The last time was 12 Dec, 21:20. Since then somebody was in the same room 31 times, says Study light, and it noticed nobody. Before, it noticed 96 times out of 100.
+
+- What counts is a light, a switch, a player, a lock or a door **of the same room**, used by hand. What comes back at the same minute every day is a timer, and a scene that moves other rooms too may have been started from anywhere: they prove nothing.
+- It only speaks when the home is lived in as usual. During a holiday the lamps that go on by themselves to keep thieves away, or a cat that walks through one room, accuse nobody.
+- Habits change: guests leave, a nursery becomes a study. So a sensor that still notices somebody now and then is never *not working*. If it notices less than a tenth of what it did, it is *worth a look*.
+
 ### Never worked
 
 *It was already broken when the history began.* There is no before to compare with, so the others of its kind testify.
 
-> **Bedroom blind may never have worked.** In 41 uses it never left more than 3 W. The others like it leave at least 148 W.
+> **Bedroom blind may not be working.** In 41 uses it never left more than 3 W. The others like it leave at least 148 W.
 
-- **For** blinds, shutters and heating, with the main meter. For lamps, with a light sensor in their room.
-- **Needs** at least one other device of the same kind that works (two for the heating, because pumps can be very different).
-- **Speaks when** in at least 10 tries it left less than 15% of what the weakest of the others leaves (35% if there are more than one), on every meter of the home. *Worth a look*.
-- **Cannot tell** if it is battery powered, or on a line that the meter does not measure.
+- **For** blinds and shutters, with the main meter: *worth a look*. For lamps, with a light sensor in their room: only *good to know*, because a lamp can be small, or stand behind the television.
+- **Needs** at least one other that works: a blind of the same integration, a lamp of the same room.
+- **Speaks when** in at least 10 tries it left less than 15% of what the weakest of the others leaves (35% if there are more than one), on every meter of the home.
+- **Leaves alone** the blinds with a battery of their own. It cannot know if a blind hangs from a line that the meter does not measure.
 
 ### Weaker
 
@@ -72,9 +88,9 @@ Or, when it still works at times:
 
 *Filed in one room, but its light shows up in another.*
 
-> **Bathroom light 1 seems to be in another room.** Home Assistant has it in Bathroom. When it switches on, the light changes in Guest room: 359 lx, 100 times out of 100.
+> **Bathroom light 1 seems to be in another room.** Home Assistant has it in Bathroom, but the light sensor in there never sees it. The one in Guest room does: 359 lx, 100 times out of 100.
 
-- **Needs** a light sensor in both rooms. *Worth a look*.
+- **Needs** a light sensor in both rooms, and the one of its own room must see at least another lamp. *Worth a look*, because the two rooms may be one open space.
 - It matters more than it seems: voice assistants and automations that work by area use the wrong lamp.
 
 ### No longer starts, or never stops
@@ -88,17 +104,18 @@ Or, when it still works at times:
 - **Needs** the plug of the machine to measure its power.
 - It recognises these machines by itself: at least 40 starts of the same size over 5 days, and never more than 6 hours of rest. What people switch on rests at night, and is left alone.
 - **Speaks when** it has not started for more than 6 hours and three times its longest rest: *not working*. Or when it has been running for more than a day and three times its longest run: *worth a look*.
-- If the plug was switched off, it says so. What follows the weather more than a rhythm of its own, like a dehumidifier, is only *worth a look*.
+- If the plug was switched off, it says so. What starts more often on some days than on others, like a dehumidifier or a heat pump, follows the weather and may simply have nothing to do: it is only *good to know*.
+- The hours in which the plug did not answer are not counted: nobody knows what happened in there.
 
 ### Heating with no effect
 
 *The thermostat calls, and the room does not get warmer.* Or cooler, if it cools.
 
-> **Study thermostat calls, but the room does not follow.** The room moved the right way only 25 times out of 100, over 12 calls.
+> **Study thermostat calls, but the room does not follow.** The room followed only 25 times out of 100, over 12 calls, not even in the four hours after.
 
 - **Needs** only the thermostat, with its temperature.
-- **Speaks when** there were at least 5 calls longer than an hour and a half that moved the temperature, and less than 40 out of 100 moved it the right way. *Worth a look*.
-- **Leaves alone** a floor that only keeps the room warm: it moves nothing, and does its job.
+- **Speaks when** there were at least 8 calls longer than an hour and a half, and in less than 40 out of 100 the room got warmer, during the call or in the four hours after it: a warm floor takes its time. *Worth a look*.
+- To say that it works it asks for more than a coin would give: the room must follow at least 75 times out of 100.
 
 ### Slower motor
 
@@ -121,7 +138,8 @@ Or, when it still works at times:
 
 - **For** plugs and relays that measure, and also for **estimated watts**: the ones that you typed in the settings of a lamp.
 - **Needs** the meter of the whole home.
-- **Speaks when** most of at least 12 clean steps agree on the same wrong ratio, more than 20 or 25% off. *Worth a look*.
+- **Speaks when** at least 12 clean steps, taken while the meter was still and nothing else moved, agree on the same wrong ratio, more than 20 or 25% off. A plug that measures wrong is wrong by the same amount every time. If there is no such amount the cause is another, and it keeps quiet. *Worth a look*. An estimate that is off is only *good to know*: nothing is broken, and it may be right while a hood goes on with that lamp.
+- **If no other plug agrees with the meter**, nobody can say which of the two is wrong, and it says so: *Study fan heater and Main meter do not measure the same.*
 - **If the plugs are all wrong by the same amount** they agree with each other, and the odd one is the meter. Then there is one line about it:
 
 > **Main meter does not match your plugs.** When Study fan heater, Bathroom aquarium, Freezer say 100 W, it feels 50 W. They agree with each other, so the odd one is probably the meter.
@@ -170,7 +188,7 @@ Or, when it still works at times:
 > **Workshop plug is off, but power still flows.** 58 W go through after it was switched off: its relay is probably welded.
 
 - **Needs** a plug or relay that measures.
-- **Speaks when** it used to cut the power, and in the last three times that it was off there were still more than 5 W. *Not working*.
+- **Speaks when** it used to cut the power, and in the last three times that it was off it still measured more than 5 W. *Not working*.
 - **Leaves alone** the plugs that write nothing more once they are off, so that their last watts stay there, and the switch of a machine (a boost, a mode) that never cut its power.
 
 ---
@@ -194,18 +212,19 @@ Or, when it still works at times:
 > **Greenhouse air has gone quiet.** No news for 14 hours. It used to speak at least every 2 hours.
 
 - **For** temperature, humidity, CO₂, pressure and dust.
-- **Speaks when** there is no news for more than 12 hours and three times its usual silence: *not working*. Or when it still answers, always with the same values, for more than two days and four times the usual: *worth a look*.
+- **Speaks when** there is no news for more than 12 hours and three times its usual silence: *worth a look*, and *not working* when the silence is twice as long as that. Or when it still answers, always with the same values, for more than two days and four times the usual: *worth a look*.
+- **Sensors that went quiet in the same moment are one line**, because what broke is what they share.
 - **Is not fooled by a restart.** Home Assistant writes the last value again every time that it starts. Until the sensor confirms it, it is no news.
 - **Leaves alone** what is silent for days by nature, like an oven or the thermometer of the roast. A sensor that was silent last week and came back is *good to know*.
 
-### Never answered
+### Does not answer
 
-*In the list since the beginning, and never available.*
+*In the list for all these days, and never available.*
 
-> **Shed plug has never answered.** Not once in 21 days.
+> **Shed plug does not answer.** Not once in 21 days.
 
 - *Worth a look*, and if there are more than two they are one line, not twenty.
-- Old televisions and speakers are *good to know*, and so are the single measures that never came from a device that otherwise works.
+- Old televisions and speakers are *good to know*, and so are the single measures without a value, of a device that otherwise works.
 
 ### Drops off
 
@@ -221,21 +240,23 @@ Or, when it still works at times:
 
 ### Blind
 
-*A motion sensor that always answers, and has never noticed anybody.* Its battery is full and it is online, so nothing else in Home Assistant would tell you.
+*A motion sensor that always answers, and in all these days has noticed nobody.* Its battery is full and it is online, so nothing else in Home Assistant would tell you.
 
-> **Kitchen motion is online, but notices nobody.** It has answered for 21 days and has never noticed anything, not once.
+> **Kitchen motion is online, but notices nobody.** It has answered for 21 days, and in all this time it has noticed nobody. In the same room Kitchen light was used 64 times.
 
-- **For** motion, presence, sound and vibration sensors, and cameras that report motion.
-- **Speaks** after 7 days: *worth a look*, because its room may be empty. If its tamper alarm is on too, it is *not working*: go and look.
-- Also the opposite: a motion sensor that has been on for over a day without a break.
+- **For** motion and presence sensors, and cameras that report motion.
+- **Speaks** after 7 days: *worth a look* if somebody used a light, a switch or a door of the same room at least ten times, at different hours. Otherwise its room may simply be empty, and it is only *good to know*.
+- If its tamper alarm is on too, it is *not working*: go and look.
+- Also the opposite: a motion sensor that has been on for over a day without a break. *Worth a look*.
 
 ### Two answers
 
-*Two entities of the same device say opposite things about the same door.*
+*Two entities of the same device speak of the same door, until one of them stops.*
 
-> **Back door: two sensors disagree about one door.** 48% of the time “Status” was open and “Contact” closed.
+> **Back door: two sensors no longer agree about one door.** Until 15 Dec, 20:50 they opened and closed together. Since then “Door” has opened 24 times, and “Back door” has always been closed.
 
-- **Speaks when** they disagree more than 5% of the time. *Worth a look*.
+- **Speaks when** they used to open and close together, and for more than a day only one of them has moved. *Worth a look*.
+- **Leaves alone** two doors of the same device, like those of a fridge with its freezer. Only who followed the other one for a while has shown that it speaks of the same door.
 
 ### Thermometers that disagree
 

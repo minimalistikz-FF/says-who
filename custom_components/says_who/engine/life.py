@@ -5,6 +5,7 @@ It judges nothing. Every mark is an event that the links have already weighed: t
 import numpy as np
 
 from .house import DAY, DEAD
+from .kinds import DOORS, PEOPLE
 from .links import facts
 
 DAYS, SLOT = 7, 600  # one mark every ten minutes: a screen cannot show more
@@ -42,9 +43,9 @@ def life(h, x, d):
     for q in x.links:
         f, t = q["fact"], q["times"]
         how = np.where(q["hits"], NOTICED, np.where(t >= q["broken"]["when"], LOST, MISSED) if q["broken"] else MISSED)
-        if q["how"] == "people":
+        if q["how"] == "people":  # it proves that who sees is awake. About what was used it says something only if it is a door, or the lock of one
             add(h.who(q["witness"]), t, how)
-            if not f["commanded"] or f["domain"] == "lock":
+            if f["cls"] in DOORS or f["domain"] == "lock" and h.entities[q["witness"]].get("class") in DOORS:
                 add(h.who(f["entity"]), t, how)
         elif len(f["members"]) == 1:
             add(h.who(f["entity"]), t, how)
@@ -67,6 +68,8 @@ def life(h, x, d):
         for s, w in zip(slots.tolist(), how.tolist()):
             if s not in best or STRENGTH[w] > STRENGTH[best[s]]:
                 best[s] = w
+        if all(q["role"] == "shared" for q in v["witnesses"]) and v["proof"] != "seen":  # its card says that nothing can tell, or not yet: its week must not say the opposite
+            best = {s: UNKNOWN if w == NOTICED else w for s, w in best.items()}
         v["life"] = dict(marks=[q for s in sorted(best) for q in (s, best[s])], bands=[place(q).tolist() for q in joined(sorted(bands[k]))], gaps=[place(q).tolist() for q in gaps(h, v, first)], wave=None)
         if v["kind"] in ("air", "lux") or v["kind"] == "meter" and (not best or x.meter in v["entities"]):
             v["life"]["wave"] = wave(h, x, v, first)
@@ -74,14 +77,18 @@ def life(h, x, d):
 
 
 def noticed(h, x, d, first):
-    """[device, witness, when, people]: the page draws a line between the two marks of the same moment. `people`: the witness saw who used the device."""
-    trusted, out = {(k, q["id"]) for k, v in d.items() for q in v["witnesses"] if not q["broken"] and q["role"] != "shared"}, {}
+    """[device, witness, when, how, mutual]: the page draws a line between the two marks of the same moment. `how`: the witness "felt" it, "saw" who used it,
+    "opened", or saw somebody "too". When it is not `mutual` the line says something about the witness only, and the device does not show it."""
+    trusted, out = {(k, q["id"], q["role"] == "sees") for k, v in d.items() for q in v["witnesses"] if not q["broken"] and q["role"] != "shared"}, {}
     for q in x.links:
-        a, b, people, t = h.who(q["fact"]["entity"]), h.who(q["witness"]), q["how"] == "people", np.asarray(q["times"], float)
-        if a != b and len(q["fact"]["members"]) == 1 and ((a, b) in trusted or people and (b, a) in trusted):
+        f, people, t = q["fact"], q["how"] == "people", np.asarray(q["times"], float)
+        a, b = h.who(f["entity"]), h.who(q["witness"])
+        mutual = (a, b, False) in trusted
+        if a != b and len(f["members"]) == 1 and (mutual or people and (b, a, True) in trusted):
             t = t[np.asarray(q["hits"], bool) & (t >= first) & (t < h.end)]
-            out.setdefault((a, b, people), set()).update(((t - first) // SLOT).astype(int).tolist())
-    return [[a, b, sorted(s), people] for (a, b, people), s in out.items() if s]
+            how = "felt" if not people else "opened" if h.entities[q["witness"]].get("class") in DOORS else "too" if f["cls"] in PEOPLE else "saw"
+            out.setdefault((a, b, how, mutual), set()).update(((t - first) // SLOT).astype(int).tolist())
+    return [[a, b, sorted(s), how, mutual] for (a, b, how, mutual), s in out.items() if s]
 
 
 def pulse(h, x, first):

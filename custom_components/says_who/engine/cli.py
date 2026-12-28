@@ -10,7 +10,7 @@ for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 
 def answer():
-    """For the integration: the question arrives as JSON (database, registries, days, time zone), the diagnosis goes back as JSON."""
+    """For the integration: the question arrives as JSON (database, registries, days, time zone, the diagnosis of yesterday), the new diagnosis goes back as JSON."""
     question = json.load(sys.stdin)
     if hasattr(os, "nice"):
         os.nice(15)
@@ -33,7 +33,7 @@ def answer():
             return db.execute(text(query), values)
     home = house.House.ask(run, question["home"], question["days"], "last_reported_ts" in columns)
     db.close()
-    json.dump(dict(diagnose(home), zone=question["zone"]), sys.stdout)
+    json.dump(dict(diagnose(home, before=question.get("before")), zone=question["zone"]), sys.stdout)
 
 
 def main(demo=None):
@@ -62,6 +62,7 @@ def main(demo=None):
     else:
         home = House.read(a.home)
     d = dict(diagnose(home), zone=home.zone)
+    d.pop("memory")  # it is for who asks again tomorrow
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(report.html(d))
     if a.json:

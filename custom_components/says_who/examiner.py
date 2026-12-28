@@ -18,14 +18,16 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util, slugify
 
-from .const import DAYS, DEFAULTS, DOMAIN, REPAIRS, TIME, UPDATED
+from .const import DAYS, DEFAULTS, DOMAIN, KEPT, REPAIRS, TIME, UPDATED
 from .engine import words
 from .engine.diagnose import FORMAT
+from .engine.export import NEVER
 
 LOG = logging.getLogger(__name__)
 LIMIT = 1800  # seconds: a small computer with a long history takes a few minutes
 FIRST = 120  # seconds after the start, the very first time
 FORGET = 7 * 86400  # seconds: what was ignored, solved, and comes back after a week is news
+KNOWN = ("friendly_name", "device_class", "unit_of_measurement", "state_class", "entity_id", "current_position", "hvac_action", "current_temperature", "brightness")  # the attributes that the engine reads
 
 
 class Examiner:
@@ -33,7 +35,7 @@ class Examiner:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass, self.settings = hass, {**DEFAULTS, **entry.options}
-        self.store, self.aside = Store(hass, 1, DOMAIN), Store(hass, 1, f"{DOMAIN}.ignored")
+        self.store, self.aside, self.learned = (Store(hass, 1, name) for name in KEPT)
         self.diagnosis: dict | None = None
         self.ignored: dict[str, float] = {}  # the keys of the findings that somebody does not want to hear about, and when each was last found
         self.running, self.error = False, None
@@ -84,6 +86,13 @@ class Examiner:
             "areas": [{"id": a.id, "name": a.name} for a in areas.async_list_areas()],
         }
 
+    def _still(self) -> dict:
+        """Who has not changed for days may no longer be in the database: only Home Assistant knows how it is."""
+        return {
+            s.entity_id: {"state": s.state, "at": s.last_updated.timestamp(), **{k: s.attributes[k] for k in KNOWN if isinstance(s.attributes.get(k), (str, int, float, list, tuple))}}
+            for s in self.hass.states.async_all() if s.domain not in NEVER and time.time() - s.last_updated.timestamp() > 86400
+        }
+
     async def run(self) -> None:
         """A process of its own, with the lowest priority: Home Assistant goes on as if nothing happened, and the memory comes back at the end."""
         if self.running:
@@ -94,7 +103,10 @@ class Examiner:
             recorder = get_instance(self.hass)
             await recorder.async_block_till_done()  # what happened until now is in the database
             energy = await self.hass.async_add_executor_job(self._energy)
-            question = {"database": recorder.engine.url.render_as_string(hide_password=False), "home": {**self._registries(), "energy": energy}, "days": self.settings[DAYS], "zone": self.hass.config.time_zone}
+            before = {"memory": await self.learned.async_load()}  # the evidence that the recorder has already forgotten, and what was wrong yesterday
+            if self.diagnosis:
+                before.update(end=self.diagnosis["end"], findings=[f for f in self.diagnosis["findings"] if f["state"] in ("fault", "warning")])
+            question = {"database": recorder.engine.url.render_as_string(hide_password=False), "home": {**self._registries(), "energy": energy, "now": self._still()}, "days": self.settings[DAYS], "zone": self.hass.config.time_zone, "before": before}
             self._process = await asyncio.create_subprocess_exec(
                 sys.executable, str(Path(__file__).parent), "--answer", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env=self._environment()
             )
@@ -102,18 +114,20 @@ class Examiner:
                 out, wrong = await self._process.communicate(json.dumps(question).encode())
             if self._process.returncode:
                 raise RuntimeError(wrong.decode(errors="replace").strip()[-1500:] or f"stopped with code {self._process.returncode}")
-            self.diagnosis = json.loads(out)
+            answer = await self.hass.async_add_executor_job(json.loads, out)
+            memory, self.diagnosis = answer.pop("memory"), answer  # the page has no use for the memory
             for finding in self.diagnosis["findings"]:
                 if finding["state"] == "error":
                     LOG.warning("The check %s did not work in this home, the others did. Please report it: %s", finding["code"], finding["values"]["error"])
             await self.store.async_save(self.diagnosis)
+            await self.learned.async_save(memory)
             now, here = time.time(), {finding.get("key") for finding in self.diagnosis["findings"]}
             await self._put_aside({k: now if k in here else t for k, t in self.ignored.items() if k in here or now - t < FORGET})
             await self._tell()
         except Exception as error:  # noqa: BLE001 - whatever happens, the home goes on
             if self._process and self._process.returncode is None:
                 self._process.kill()
-            self.error = str(error).strip().splitlines()[-1] if str(error).strip() else type(error).__name__
+            self.error = str(error).strip().splitlines()[-1].removeprefix("ValueError: ") if str(error).strip() else type(error).__name__
             LOG.error("No diagnosis this time: %s", error)
         finally:
             self.running, self._process = False, None

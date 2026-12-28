@@ -38,24 +38,25 @@ def registries(folder):
 
 
 def describe(run, home):
-    """What there is in the home: one description for each entity worth reading, with its number in the database."""
+    """What there is in the home: one description for each entity worth reading, with its number in the database, if it is there: who has not changed for longer than the recorder remembers
+    is only in `home["now"]`, that the integration takes from Home Assistant."""
     known = {e["entity_id"]: e for e in home["entities"]}
     devices = {x["id"]: x for x in home["devices"]}
     areas = {a["id"]: a["name"] for a in home["areas"]}
     domains = {}
     for eid, e in known.items():
         domains.setdefault(e.get("device_id"), set()).add(eid.split(".")[0])
-    entities, numbers = [], []
-    for mid, eid in list(run("select metadata_id, entity_id from states_meta order by entity_id", {})):
-        domain, r = eid.split(".")[0], known.get(eid, {})
+    entities, numbers, now, written = [], [], home.get("now") or {}, {eid: mid for mid, eid in run("select metadata_id, entity_id from states_meta", {})}
+    for eid in sorted({*written, *now}):
+        domain, r, mid = eid.split(".")[0], known.get(eid, {}), written.get(eid)
         if domain in NEVER or r.get("platform") in NEVER_FROM or r.get("disabled_by"):
             continue
-        last = list(run("select state from states where metadata_id = :m order by last_updated_ts desc limit 1", {"m": mid}))
-        if not last or last[0][0] is None:
+        last = list(run("select state from states where metadata_id = :m order by last_updated_ts desc limit 1", {"m": mid})) if mid is not None else []
+        if last and last[0][0] is None or not last and eid not in now:
             continue  # removed or renamed: the last state ever written is empty
         row = list(run("select a.shared_attrs from states s join state_attributes a on a.attributes_id = s.attributes_id where s.metadata_id = :m "
-                       "and s.state not in ('unavailable', 'unknown') order by s.last_updated_ts desc limit 1", {"m": mid}))
-        a = json.loads(row[0][0]) if row and row[0][0] else {}
+                       "and s.state not in ('unavailable', 'unknown') order by s.last_updated_ts desc limit 1", {"m": mid})) if last else []
+        a = json.loads(row[0][0]) if row and row[0][0] else now.get(eid, {})
         d = devices.get(r.get("device_id"), {})
         p = devices.get(d.get("parent_device_id"), {})
         entities.append({
@@ -65,8 +66,20 @@ def describe(run, home):
             "parent": d.get("parent_device_id"), "parent_name": p.get("name_by_user") or p.get("name"), "via": d.get("via_device_id"),
             "domains": sorted(domains.get(d.get("id"), ())) if d else [domain],
             "area": areas.get(r.get("area_id") or d.get("area_id")), "members": a.get("entity_id") if isinstance(a.get("entity_id"), list) else None})
-        numbers.append(mid)
+        numbers.append(mid if last else None)
     return entities, numbers
+
+
+def oldest(run):
+    """From when on the recorder remembers."""
+    return next(iter(run("select min(last_updated_ts) from states", {})), (None,))[0] or 0.0
+
+
+def still(home, eid, since):
+    """Who has been the same since before the oldest state of all was never written again: it had that state all the time. If it changed later than that, the recorder was told to leave it out, and
+    nothing is known."""
+    s = (home.get("now") or {}).get(eid)
+    return [(since, since, "~".join([s["state"]] + [str(s.get(n, "")) for n in ATTRIBUTES.get(eid.split(".")[0], ())]))] if s and s["at"] < since else []
 
 
 def states(run, mid, eid, since, reported=True):

@@ -13,7 +13,7 @@ from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN, FILES, PANEL
+from .const import DOMAIN, FILES, KEPT, PANEL
 from .engine import __version__, words
 from .examiner import Examiner
 
@@ -67,7 +67,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forgets everything it knew and takes its warnings away."""
-    for name in (DOMAIN, f"{DOMAIN}.ignored"):
+    for name in KEPT:
         await Store(hass, 1, name).async_remove()
     for domain, issue in list(ir.async_get(hass).issues):
         if domain == DOMAIN:

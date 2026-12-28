@@ -30,7 +30,7 @@ The first diagnosis starts by itself two minutes after you add the integration. 
 
 You have nothing to set up and nothing to learn. Read the first line of the page: it says whether something is not working. If there is a list under it, start from the top. Expect three kinds of surprises:
 
-1. **Something that has been broken for weeks.** Go and look.
+1. **Something that has been broken for weeks.** Go and look. After a repair, use it a few times and press *Check now*: when something notices it again, the alarm goes away.
 2. **Something wrong in Home Assistant, not in the home:** a lamp in the wrong room, a plug that needs calibration, a device that you threw away a year ago.
 3. **Many devices that nothing can confirm.** It is normal, most homes are like that. Look at *One more sensor*, and at [how to get more witnesses](#get-more-witnesses).
 
@@ -75,7 +75,9 @@ They say the same numbers as the page, and what you ignore is not counted. If yo
 
 ## Keep more history
 
-Home Assistant forgets after 10 days, unless you tell it otherwise. With 10 days Says Who works, but it needs to see each device work enough times: in 10 days a blind moves 20 times, a dishwasher maybe 6. With 30 days it finds more links, and it is more precise about the day when something broke.
+Home Assistant forgets after 10 days, unless you tell it otherwise. It is enough: every night Says Who puts the evidence aside before it is forgotten, and [keeps it for thirty days](how-it-works.md#thirty-days-of-memory). So on the first day it knows only what happened in the last ten, and after three weeks it knows almost as much as with thirty.
+
+If you want it to know more from the first day, or if you like long charts, tell Home Assistant to remember for longer.
 
 In `configuration.yaml`:
 
@@ -91,7 +93,7 @@ The database grows by about the same proportion. If you leave entities out of th
 In order of how much they usually change:
 
 1. **A meter for the whole home** that reports often. Every 5 or 10 seconds it feels lamps of a few watts, every 60 seconds only the big loads. If your meter has a setting for how often it reports, or for the smallest change that it reports, that is the best thing you can do for free.
-2. **Rooms.** Put each device in its area. Without areas Says Who cannot tell you that a lamp is in the wrong room, nor where a light sensor is worth it.
+2. **Rooms.** Put each device in its area. A motion sensor or a light sensor speaks only for the room it is in, so without areas only the main meter can be a witness.
 3. **A light sensor** in the rooms with small lamps. Choose one that reports by itself when the light changes. Many motion sensors measure light only when they see somebody: they are poor witnesses for a lamp.
 4. **Move things one at a time, now and then.** Two lamps that always go on together are one lamp for whoever watches from outside. A few uses alone are enough to tell them apart.
 
@@ -145,6 +147,8 @@ python says_who.py home.says
 
 **"No diagnosis this time" in the log.** The rest of the line says why. The next night it tries again, and nothing else in Home Assistant is affected.
 
+**I repaired it, and the alarm is still there.** It stays until something notices the device again: use it a few times, not all in the same hour, and press *Check now*. If its witness is a poor one it takes more uses. If you replaced it with something very different, or you do not use it any more, press *Ignore*.
+
 **It says nothing about a device.** Look for it in *The last 7 days of your home*. If it is not there, Home Assistant does not record it, or it is something with nothing to prove: a router, a remote, a phone. What you take out of the recorder leaves the table too: it is not broken, it is only no longer written down.
 
 **A sensor is ignored.** It needs the right device class: `power` in W or kW, `illuminance` in lx, `motion` or `occupancy`, `temperature`, `voltage`, `water`. You can set the class of a sensor from its settings, or with *Customize*.
@@ -155,6 +159,6 @@ python says_who.py home.says
 
 ## Update and remove
 
-Update it like any other integration of HACS. The settings and the last diagnosis stay.
+Update it like any other integration of HACS. The settings, the last diagnosis and the memory stay.
 
-To remove it: *Settings → Devices & services → Says Who → Delete*, then remove it from HACS. The page, the sensors, the repairs and the saved diagnosis go away with it. Your database has never been touched.
+To remove it: *Settings → Devices & services → Says Who → Delete*, then remove it from HACS. The page, the sensors, the repairs, the saved diagnosis and the memory go away with it. Your database has never been touched.

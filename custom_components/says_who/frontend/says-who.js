@@ -198,7 +198,7 @@ footer .pill{color:var(--ink);font-size:14px}
     bridge.setAttribute("preserveAspectRatio", "none");
     for (let t = Math.floor((life.since + data.shift) / DAY) * DAY - data.shift; t < life.since + long; t += DAY) {
       const from = Math.max(0, (t - life.since) / long), q = at(t + DAY / 2);
-      if ((t + DAY - life.since) / long - from < 0.05) continue;
+      if ((t + DAY - life.since) / long - from < 0.1) continue;
       const e = make("div", "day" + (t < life.since ? " first" : life.since + long - t < 0.9 * DAY ? " late" : ""), `${safe(q.week)}<span> ${q.day}</span>`);
       e.style.left = 100 * from + "%";
       over.append(e);
@@ -264,9 +264,9 @@ footer .pill{color:var(--ink);font-size:14px}
       const some = i !== null && Boolean(rows[i]), with_ = new Set(), box = board.getBoundingClientRect(), y = (k) => { const q = rows[k].r.querySelector("svg").getBoundingClientRect(); return q.top + (rows[k].pulse ? q.height - 4 : q.height / 2) - box.top; };
       let path = "", n = 0;
       if (some) {
-        D.forEach((d, k) => d.witnesses.forEach((w) => { if (w.id !== null && !w.shared && (k === i || w.id === i)) with_.add(k === i ? w.id : k); }));
-        for (const [a, b, when] of life.links) {
-          if ((a !== i && b !== i) || rows[a].r.hidden || rows[b].r.hidden) continue;
+        D[i].witnesses.forEach((w) => { if (w.id !== null && !w.shared) with_.add(w.id); });
+        for (const [a, b, when, , mutual] of life.links) {
+          if ((b !== i && (a !== i || !mutual)) || rows[a].r.hidden || rows[b].r.hidden) continue; // who sees the people says nothing about the lamp that they switch on
           with_.add(a === i ? b : a);
           path += when.map((s) => `M${s + 0.5} ${y(a).toFixed(1)}V${y(b).toFixed(1)}`).join("");
           n += when.length;
@@ -279,7 +279,7 @@ footer .pill{color:var(--ink);font-size:14px}
     }
 
     function detail(d) {
-      const e = make("div", "detail"), a = make("div", "", `<h4>${safe(ui.by)}</h4>${d.witnesses.length ? `<ul>${d.witnesses.map((w) => `<li><b>${safe(w.name)}</b><br>${safe(w.say)}</li>`).join("")}</ul>` : ""}${d.nobody ? `<p>${safe(d.nobody)}</p>` : ""}`);
+      const e = make("div", "detail"), a = make("div", "", `<h4>${safe(d.by.length || !d.witnesses.some((w) => w.broken) ? ui.by : ui.was)}</h4>${d.witnesses.length ? `<ul>${d.witnesses.map((w) => `<li><b>${safe(w.name)}</b><br>${safe(w.say)}</li>`).join("")}</ul>` : ""}${d.nobody ? `<p>${safe(d.nobody)}</p>` : ""}`);
       const b = make("div", "", `<h4>${safe(d.name)}</h4><p>${safe(ui.state[d.state])}</p>${d.when ? `<p>${safe(d.when)}</p>` : ""}`), acts = make("div", "acts");
       if (d.issue !== null) acts.append(pill(ui.see, () => { entries[d.issue].open(true); entries[d.issue].e.scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" }); }));
       if (live) acts.append(pill(ui.open, () => live.open(d.id)));
@@ -302,7 +302,7 @@ footer .pill{color:var(--ink);font-size:14px}
       if (wave) {
         const v = wave.v[Math.min(wave.v.length - 1, Math.floor(f * wave.v.length))];
         say.push(v === null || v === undefined ? ui.legend.gap : `${number(v)} ${wave.unit}`);
-        life.links.forEach(([a, b, when]) => { if (a === i || b === i) when.forEach(close); });
+        life.links.forEach(([a, b, when, , mutual]) => { if (b === i || (a === i && mutual)) when.forEach(close); });
       } else {
         for (let k = 0; k < m.length; k += 2) close(m[k]);
         if (best === null && d.life.gaps.some(([a, b]) => s >= a && s <= b)) say.push(ui.legend.gap);
@@ -310,9 +310,11 @@ footer .pill{color:var(--ink);font-size:14px}
       if (best !== null) {
         s = best + 0.5;
         const k = m.findIndex((v, j) => j % 2 === 0 && v === best), known = say.length;
-        for (const [mine, people, words] of [[0, false, ui.noticed_by], [0, true, ui.seen_by], [1, false, ui.it_noticed], [1, true, ui.it_saw]]) {
-          const names = [...new Set(life.links.filter((v) => v[mine] === i && v[3] === people && v[2].includes(best)).map((v) => D[v[1 - mine]].name))];
-          if (names.length) say.push(words.replace("{names}", names.slice(0, 4).join(", ")));
+        for (const mine of [0, 1]) {
+          for (const [how, words] of Object.entries(ui.lines)) {
+            const names = [...new Set(life.links.filter((v) => v[mine] === i && v[3] === how && (mine || v[4]) && v[2].includes(best)).map((v) => D[v[1 - mine]].name))], text = words[mine].replace("{names}", names.slice(0, 4).join(", "));
+            if (names.length && !say.includes(text)) say.push(text);
+          }
         }
         if (say.length === known && k >= 0) say.push([ui.legend.unknown, ui.legend.missed, ui.legend.noticed, ui.legend.lost][m[k + 1]]);
       }

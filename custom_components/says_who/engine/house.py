@@ -8,7 +8,7 @@ from datetime import datetime
 
 import numpy as np
 
-from .export import describe, starts as noted, states
+from .export import describe, oldest, starts as noted, states, still
 
 DEAD = ("unavailable", "unknown", "None")
 DAY = 86400
@@ -23,7 +23,9 @@ class House:
         if zone:
             set_zone(zone)
         self.entities = {e["id"]: e for e in entities}
-        self.energy = energy or {}
+        self.energy, self.kinds, self.facts = energy or {}, {}, None  # the last two are filled by who needs them
+        self.registry = set()  # everything that exists, also when nothing is known about it
+        self.known = set()  # who is remembered from the days before this history (see memory.py)
         self._series, self._num, self._per = {e: v[:2] for e, v in series.items() if len(v[0])}, {}, {}
         self._confirmed = {e: v[2] for e, v in series.items() if len(v) > 2}
         if not self._series:
@@ -33,6 +35,8 @@ class House:
         self._repeated = {n for n in names if names.count(n) > 1}
         self.start, self.end = min(t[0] for t, _ in self._series.values()), max(t[-1] for t, _ in self._series.values())
         self.days = (self.end - self.start) / DAY
+        if self.days < 1 / 24:
+            raise ValueError("less than an hour of history. If Home Assistant is new, try again tomorrow. If it is not, is its recorder on?")
         self.grid = np.arange(self.start + 60, self.end, 10.0)
         self.restarts = [(max(t[np.searchsorted(t, s) - 1] for t, _ in self._series.values() if t[0] < s), s) for s in starts if self.start < s < self.end]  # the last word before, and the start
         # at every start Home Assistant writes all the states again: who is missing was taken out of the recorder, or removed, and is not broken. A start of a few minutes ago cannot tell yet, the one before can
@@ -61,13 +65,15 @@ class House:
     def ask(cls, run, home, days=30, reported=True):
         """Straight from the database: `run` executes a query, `home` holds the registries (see export.py)."""
         entities, numbers = describe(run, home)
-        series, since = {}, time.time() - days * DAY
+        series, since = {}, max(time.time() - days * DAY, oldest(run))
         for e, m in zip(entities, numbers):
-            rows = [(t, t + dt, sys.intern(s)) for t, dt, s in states(run, m, e["id"], since, reported)]
+            rows = [(t, t + dt, sys.intern(s)) for t, dt, s in (states(run, m, e["id"], since, reported) if m is not None else ())] or still(home, e["id"], since)
             if rows:
                 t, c, s = zip(*rows)
                 series[e["id"]] = np.array(t), np.array(s, object), np.array(c)
-        return cls(entities, series, home.get("energy"), home.get("zone"), noted(run))
+        house = cls(entities, series, home.get("energy"), home.get("zone"), noted(run))
+        house.registry = {e["entity_id"] for e in home["entities"] if not e.get("disabled_by")} | set(series)
+        return house
 
     def _same_thing(self):
         """The same object seen twice: the only channel of a device, or a second integration ("Plug" and "Plug Matter")."""

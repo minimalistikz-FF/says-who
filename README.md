@@ -20,7 +20,7 @@
   <sub>Made by <a href="https://www.zornetta.com">www.zornetta.com</a></sub>
 </p>
 
-**Says Who** is an integration for Home Assistant that tells you **which of your devices really work**. Every night, with the sensors you already have, it finds who else noticed each of them: the meter that feels the lamp, the thermometer that feels the heating, the light that somebody switches on under the nose of a motion sensor. When a witness stops seeing a device, you know what broke and since when. And before anything breaks, you know **how many days would pass before you noticed**.
+**Says Who** is an integration for Home Assistant that tells you **which of your devices really work**. Every night, with the sensors you already have, it finds who else noticed each of them: the meter that feels the lamp, the thermometer that feels the heating, the light that somebody switches on under the nose of a motion sensor. When a witness stops noticing a device, you know what broke and since when. And before anything breaks, you know **how many days would pass before you noticed**.
 
 No configuration, no cloud, no new hardware.
 
@@ -42,7 +42,7 @@ A page in the sidebar. The first line says whether something is not working, and
       <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
       <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page-light.png">
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.gif">
-      <img src="docs/images/page-light.gif" width="880" alt="2 devices are not working, 4 more things are worth a look. Beside them, the last 7 days of the home, one line for each device. The pointer stops on the light of the bathroom: lines join it to the main meter, the light sensor and the motion sensor that noticed it. Then it opens the evidence about the living room light: noticed almost always until 11 December, and almost never since.">
+      <img src="docs/images/page-light.gif" width="880" alt="2 devices are not working, 4 more things are worth a look. Beside them, the last 7 days of the home, one line for each device. The pointer stops on the light of the bathroom: lines join it to the main meter and to the light sensor of the same room, that noticed it. For the light of the bedroom nothing could tell. Then it opens the evidence about the living room light: noticed every time until 11 December, and almost never since.">
     </picture>
   </a>
 </p>
@@ -53,12 +53,12 @@ Click a device and hear its witnesses. And get an answer to the question nobody 
   <a href="https://minimalistikz-ff.github.io/says-who/demo.html">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/device-dark.png">
-      <img src="docs/images/device-light.png" width="690" alt="Hallway light. Confirmed by the main meter, that feels 7 W when it works, 77 times out of 100. By chance it would be 28. If it broke in silence today, you would know in 9 days.">
+      <img src="docs/images/device-light.png" width="690" alt="Attic light. Confirmed by the main meter, that feels 7.8 W when it works, 79 times out of 100. By chance it would be 14. If it broke in silence today, you would know in 3 months.">
     </picture>
   </a>
 </p>
 
-Nine days are too many? The page also says what one more sensor would change, before you buy it: with a light sensor in the hallway, it would be 21 hours.
+Three months are too many? The page also says what one more sensor would change, before you buy it: with a light sensor in the attic, it would be 11 days.
 
 Two labels say how sure it is:
 
@@ -76,7 +76,7 @@ Whatever a device says, something else in the home may have noticed.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/who-dark.svg">
-    <img src="docs/images/who-light.svg" width="880" alt="Eight devices and who can tell. Blind: I'm closing. Main meter: I felt its motor, 140 watts. Heating: I'm heating. Thermometer: The room got warmer. Freezer: I'm on. Its plug: It has not started for 14 hours. Motion sensor: I see nobody. Light: Somebody just switched me on. Smart plug: That was 100 watts. Main meter: I felt 181. Oven: I'm on. Voltmeter: And I fell by 12 volts. Lock: I'm open. Door: Then I opened. Smoke alarm: I'm fine. Says who? Nobody can tell.">
+    <img src="docs/images/who-light.svg" width="880" alt="Eight devices and who can tell. Blind: I'm closing. Main meter: I felt its motor, 140 watts. Heating: I'm heating. Thermometer: The room got warmer. Freezer: I'm on. Its plug: It has not started for 13 hours. Motion sensor: I see nobody. Light: Somebody here switched me on. Smart plug: That was 100 watts. Main meter: I felt 181. Oven: I'm on. Voltmeter: And I fell by 12 volts. Lock: I'm open. Door: Then I opened. Smoke alarm: I'm fine. Says who? Nobody can tell.">
   </picture>
 </p>
 
@@ -84,7 +84,7 @@ Everything it checks, 26 questions every night. Each one starts by itself if you
 
 | | It finds | It needs |
 | --- | --- | --- |
-| **Devices** | It says it works, but its witness no longer sees it, or only now and then | a power meter, a light sensor or a motion sensor |
+| **Devices** | It says it works, but its witness no longer notices it, or only now and then | a power meter, or a light sensor in the room |
 | | It never left a trace, while the others of its kind do | the main meter, or a light sensor in the room |
 | | It leaves less than before: one bulb out of three is gone | the main meter or a light sensor |
 | | A lamp is filed under one room and lights up another | light sensors in both |
@@ -94,10 +94,10 @@ Everything it checks, 26 questions every night. Each one starts by itself if you
 | **What should happen by itself** | The freezer or the pump that no longer starts, or never stops | a plug that measures |
 | | A device that stopped answering, or several in the same moment | nothing |
 | | Water that never stops, not even at night | a water meter |
-| **Sensors** | A motion sensor that is online and blind, or stuck on | nothing |
+| **Sensors** | A motion sensor that is online and blind, or stuck on | lamps, switches or doors that people use in the same room |
 | | A sensor that went silent, or repeats the same value for days | nothing |
 | | Two thermometers in one room that do not agree | rooms |
-| | Two answers about the same door | nothing |
+| | Two sensors of one door that no longer agree | nothing |
 | | A smoke, gas, water or tamper alarm that has been on for days | nothing |
 | **Electricity** | A plug that measures wrong, an estimate that is far off | the main meter |
 | | An electric line that gives way under load, as with a loose terminal | a voltage sensor and a power meter |
@@ -116,11 +116,13 @@ Everything it checks, 26 questions every night. Each one starts by itself if you
 ## Why it is different
 
 - **It asks for evidence.** It does not trust what a device says about itself. It looks for somebody independent who noticed.
+- **It asks "how could you know?"** Who starts the washing machine often walks down the hallway first, and the motion sensor in there seems to notice every wash. That is a habit, not a proof. So the main meter speaks for the whole home, a light sensor and a motion sensor only for their own room, and a plug only for what is plugged into it.
 - **It knows what chance looks like.** A meter goes up all day long. So each answer is compared with the same hour of other days: "Feels 14 W when it works, 97 times out of 100. By chance it would be 6."
-- **It says when you would know.** Every device gets its number of days, from how often you use it and how well its witness sees it. We checked the promise: in 119 invented homes where something broke, it took 0.90 times what was promised (median).
+- **It says when you would know.** Every device gets its number of days, from how often you use it and how well its witness sees it. We checked the promise: in 107 invented homes where something broke, it took 0.87 times what was promised (median).
 - **It finds the culprit.** If the meter still feels everything else, the lamp is broken. If it feels nothing any more, it is the meter.
 - **It admits what it cannot know.** "Nobody can tell" is an answer, and it comes with the sensor that would change it.
-- **It does not cry wolf.** In 200 healthy invented homes, with new noisy loads, smaller bulbs and people who begin to dim their lamps, there was no false alarm. When it is not sure, it says *worth a look* and not *not working*.
+- **It remembers longer than Home Assistant.** The recorder forgets after ten days, and with it the time when a lamp still worked. Says Who keeps the evidence for thirty, in a small file, so an alarm stays until the device works again, and then goes away by itself.
+- **It does not cry wolf.** We ran it on more than 25 years of nights from 100 real homes, whose recordings two universities have published, and read every alarm against the raw data: 83 out of 85 had a real reason. When it is not sure, it says *worth a look* and not *not working*.
 - **It stays at home, and only reads.** No cloud, no account, no command ever sent to a device.
 
 ## How it works
@@ -128,16 +130,18 @@ Everything it checks, 26 questions every night. Each one starts by itself if you
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
-    <img src="docs/images/how-light.svg" width="880" alt="1, a device says something: a lamp says I'm on at 19:04. 2, did anybody notice? The meter did, 4 times out of 4. 3, or was it chance? At the same hour of other days, 0 out of 4. 4, when would you know? If it breaks today, after four missed uses the odds are 1000 to 1: you know in 3 days.">
+    <img src="docs/images/how-light.svg" width="880" alt="1, a device says something: a lamp says I'm on at 19:04. 2, who could notice? The main meter and the light sensor of the room. Not the motion sensor in the next room. 3, did it notice? The meter did, 4 times out of 4. 4, or was it chance? At the same hour of other days, 0 out of 4. 5, when would you know? If it breaks today, after four missed uses the odds are 1000 to 1: you know in 3 days. 6, and then it breaks: the lamp still says I'm on, and the meter answers, not since Tuesday, 19:04.">
   </picture>
 </p>
 
 1. **A fact** is anything that begins and ends: a light that is on, a motor that runs, a washing programme, an open door.
-2. **A witness** is a different instrument that should notice it. For every pair it looks at what the witness did in those moments, and only in those when nothing else moved in the home.
-3. **Chance** is what the same witness does at the same hour of other days, and a few minutes before and after. Out of hundreds of pairs, only the links that chance cannot explain are kept.
-4. **From a link comes the time to notice.** If the device breaks, each use that nobody notices is a piece of evidence. When the pieces make it 1000 to 1, you know.
+2. **A witness** is a different instrument that could notice it from where it is: the main meter for the whole home, a light sensor for the lamps of its own room. The sensor in the next room is never asked.
+3. **Did it notice?** For every pair it looks at what the witness did in those moments, and only in those when nothing else moved in the home.
+4. **Or was it chance?** It looks at the same witness at the same hour of other days, and a few minutes before and after. Out of hundreds of pairs, only the links that chance cannot explain are kept.
+5. **From a link comes the time to notice.** If the device breaks, each use that nobody notices is a piece of evidence. When the pieces make it 1000 to 1, you know.
+6. **When a link breaks, you hear about it:** what stopped, who used to notice it, and since when.
 
-Every link that was there and is gone is a finding. No thresholds in watts, no names, no list of brands: [the whole story, with the formulas](docs/how-it-works.md)
+No thresholds in watts, no names, no list of brands: [the whole story, with the formulas](docs/how-it-works.md)
 
 ## How it fits into Home Assistant
 
@@ -150,7 +154,7 @@ Every link that was there and is gone is a finding. No thresholds in watts, no n
 
 - **It is a normal integration.** You add it from *Settings → Devices & services*. Three settings, all with a good default: how much history, at what time, and whether to use the repairs.
 - **It reads the recorder**: SQLite, MariaDB or PostgreSQL. The database is opened to read, never to write.
-- **It works at night**, in a separate process with the lowest priority. The invented home above, with 21 days of history, takes a second or two on a PC. Home Assistant does not notice.
+- **It works at night**, in a separate process with the lowest priority. The invented home above, with 21 days of history, takes a few seconds on a PC. Home Assistant does not notice.
 - **What does not work goes among the repairs**, and disappears when it is solved. What is only worth a look stays on the page.
 - **For your automations** there are `sensor.says_who_not_working`, `sensor.says_who_worth_a_look`, `sensor.says_who_confirmed`, `sensor.says_who_last_check`, the button *Check now* and the action `says_who.run`. [An example to copy](docs/install.md#tell-me-when-something-breaks)
 - **It never reads** people, phones, positions, camera pictures, calendars or notifications. And it never commands anything.
@@ -166,20 +170,20 @@ You do not tell it which devices you have, which meter is the main one, or who s
 | Thermostats, air conditioners | Did something start? Did the room change? | the main meter, the temperature |
 | Washing machine, dishwasher, heat pump, car charger: anything that says what it is doing | Is it really doing it? | the main meter, and what the home was like before a fault |
 | Fridge, freezer, pump on a plug that measures | Is it still alive? | its own rhythm |
-| Motion, presence, vibration and sound sensors | Do they still see? | the lights, plugs and doors that people use near them |
+| Motion, presence, vibration and sound sensors | Do they still notice? | the lights, plugs and doors that people use in the same room |
 | Locks | Did it open? | the door that opens afterwards |
 | Thermometers, humidity, CO₂, air quality | Do they still measure? | the other sensors of the air, and their own silence |
 | Meters and plugs that measure | Do they measure right? | each other |
 | A water meter | Does the water ever rest? | the night |
 | Smoke, gas and leak alarms | Would they go off? | **nobody**: battery, silence and connection are checked, the rest only their test button can tell |
 
-**What it needs from you:** at least a week of history. Home Assistant keeps 10 days, and it is enough to start; [with 30 it sees more](docs/install.md#keep-more-history). Devices filed under their rooms, if you want to know about wrong rooms and where a sensor is worth it. That is all.
+**What it needs from you:** at least a week of history, and Home Assistant keeps ten days by itself. And **your devices filed under their rooms**: a light sensor and a motion sensor speak only for their own room, so without a room they cannot speak at all. That is all.
 
 **What helps most:** a meter for the whole home that reports every few seconds. It is the witness that sees more devices than any other. Then a light sensor in the rooms where the lamps are small.
 
 **What it cannot do:**
 
-- See what nobody sees. A 2 W lamp in a room without a light sensor stays "nobody can tell".
+- See what nobody sees. A 2 W lamp in a room without a light sensor stays "nobody can tell". And a motion sensor cannot help: that somebody stood in front of the switch does not prove that the lamp went on.
 - Tell you at once. It needs some uses, so hours or days. **It is not a smoke, gas or leak alarm.**
 - Judge what you never use, or two devices that you always switch together: it says so.
 - Guess the type of a sensor that Home Assistant does not know. A power sensor without its device class is ignored.
@@ -213,22 +217,31 @@ It needs Python 3.9 or newer, with numpy.
 [![Release](https://img.shields.io/github/v/release/minimalistikz-FF/says-who)](https://github.com/minimalistikz-FF/says-who/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-The only way to know whether a detector tells the truth is to know the truth. So we invented homes, 14 to 28 days of life each, with people, noise, holes in the data and restarts, and we hid 19 kinds of faults in them. The last trial was on homes never used to tune anything:
+A detector can be tested in two ways, and we did both. In **homes that we invented**, with people, noise, holes in the data and restarts, we hid 19 kinds of faults and knew the truth. In **100 real homes**, recorded by two universities, nobody could make it easy for us.
 
-| In the trial | Result |
+| In invented homes, never used before | Result |
 | --- | --- |
 | False alarms in 200 healthy homes | **0** |
 | Alarms about healthy devices in 380 homes with one fault | **0** |
-| Faults found, among those that somebody could see | **269 of 284** |
-| Faults that nobody could see | 43, and none of them was shown as confirmed |
-| With only the 10 days that Home Assistant keeps | **0** false alarms in 100 healthy homes, 124 faults found of 136 |
-| Witnesses that could not be true, with ten homes joined into one | 4 of 1,425 |
-| Days it took to know, against the days promised | **0.90 times** (median; 8 out of 10 between 0.45 and 1.52) |
+| False alarms in 60 healthy homes, looked at every night for a month | 1 in 1,800 nights |
+| Faults found, among those that somebody could see | **267 of 293** |
+| Faults that nobody could see | 40, and none of them was shown as confirmed |
+| With only the 10 days that Home Assistant keeps | **0** false alarms in 100 healthy homes, 107 of 130 faults found |
+| Links between flats, with ten homes joined into one | **0** of 860 |
+| Days it took to know, against the days promised | **0.87 times** (median; 8 out of 10 between 0.46 and 1.88) |
 
-And one home is full of things that look broken and are right, from an aquarium that is always warm to an oven that nobody uses. Version 0.1.2 raised 12 alarms there. This one raises none.
+| In recordings of real homes | Result |
+| --- | --- |
+| Alarms with a real reason, in more than 25 years of nights | 83 of 85 |
+| Appliances that we broke in secret | 112 of 167 found, in 3 days (median) |
+| Motion sensors that we blinded in secret | **76 of 80** found, in 2 days (median) |
+
+The engine was corrected on these real homes, so they are not new to it: [how it went the first time](docs/tested.md#as-they-are).
+
+And one home is full of things that look broken and are right, from an aquarium that is always warm to an oven that nobody uses. Version 0.1.2 raised 17 alarms there. This one raises none.
 
 ✅ Installed and used by a test in the real Home Assistant, 2024.10 and 2026.12, with SQLite, MariaDB and PostgreSQL.<br>
-🧪 On real homes: only one so far. **[Tell us about yours](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml), also if it was wrong.**<br>
+🧪 In real Home Assistant homes: only one so far. **[Tell us about yours](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml), also if it was wrong.**<br>
 ❔ On a Raspberry Pi: not tried yet. It should take minutes, not seconds.
 
 [All the numbers, what it missed, and how to repeat the trial](docs/tested.md)
@@ -236,7 +249,7 @@ And one home is full of things that look broken and are right, from an aquarium 
 ## What comes next
 
 - **The whisper.** A test you can ask for: the light changes its brightness by a little, following a code, and the sensor recognises the code among everything else. It would tell in a minute what now takes days, also for a lamp that nobody uses.
-- **A longer memory.** Home Assistant forgets after 10 days. Keeping a small summary of each link would show slow changes: a lamp that fades, a motor that gets tired, a sensor that drifts.
+- **Slow changes.** The evidence of thirty days is already kept. A small summary of each link, kept for years, would show what fades: a lamp, a motor that gets tired, a sensor that drifts.
 - **New witnesses.** Water and gas meters for taps, boilers and washing machines; microphones and vibration sensors for motors.
 - **The things you never use.** A valve, a siren, a pump for the rain: a monthly exercise, with a witness, only if you allow it.
 - **A map drawn by itself.** Which lamps, sensors and doors are close to each other is already in the links.
@@ -251,7 +264,7 @@ An idea, or a fault that it should have found? [Open an issue](https://github.co
 | [How it works](docs/how-it-works.md) | facts, witnesses, chance, evidence, and the formulas |
 | [Every check](docs/checks.md) | the 26 questions one by one, and how to write yours |
 | [Install and use](docs/install.md) | settings, more history, automations, command line, removing it |
-| [Tested, and not](docs/tested.md) | the invented homes, the results, what it missed |
+| [Tested, and not](docs/tested.md) | the invented homes and the real ones, the results, what it missed |
 
 ## New here, and found by others
 

@@ -3,6 +3,12 @@
 Each home is born from a number (the seed) and can hide faults of which we know device, moment and cause. The physics is simple, the dirt in
 the data is the real one: only changes are written, meters are read every 5 to 60 seconds, devices stop answering for a while, Home Assistant
 restarts and writes everything again, and half of the loads are things Home Assistant knows nothing about.
+
+And nobody lives at random. People cross the hallway to reach the bedroom, switch on the light and the computer together, and have lamps that follow
+the television by themselves. All this looks like a proof, and proves nothing: who believes it is found out (see truth_of_links in trial.py).
+
+And life changes. People leave for a week while a timer goes on lighting a lamp every evening, guests go home and nobody enters their room any more. Whoever
+calls that a broken motion sensor is found out too.
 """
 import json
 import os
@@ -29,8 +35,9 @@ SPARED = {"light_dies": 5, "light_dead": 5, "light_sometimes": 5, "cover_dies": 
 
 
 class FakeHouse:
-    def __init__(self, seed, faults=(), days=None, meter=None, now=None, language=None, rich=False, news=(), phases=None):
-        """`news`: things that happen in a home without being faults, and must not raise an alarm: "new_load", "smaller_bulb", "dimmed", "one_boiler"."""
+    def __init__(self, seed, faults=(), days=None, meter=None, now=None, language=None, rich=False, news=(), phases=None, repaired=np.inf):
+        """`news`: things that happen in a home without being faults, and must not raise an alarm: "new_load", "smaller_bulb", "dimmed", "one_boiler". `repaired`: how many days after it broke."""
+        self.repaired = repaired
         self.seed, self.r, self.lines = seed, np.random.default_rng(seed), np.random.default_rng([seed, 9])
         r = self.r
         three = self.lines.random() < 0.2 and not rich and not set(faults) & {"line_weak", "machine_trips"}
@@ -51,7 +58,7 @@ class FakeHouse:
         self.rooms = ROOMS[self.language][:n]
         self.weight = WEIGHT[:n] / WEIGHT[:n].sum()
         self.with_meter = bool(r.random() < 0.8) if meter is None else meter
-        for part in (self._people, self._unknown_loads, self._lamps, self._covers, self._plugs, self._machines, self._heating, self._air, self._eyes, self._alone):
+        for part in (self._people, self._unknown_loads, self._lamps, self._covers, self._plugs, self._machines, self._heating, self._air, self._habits, self._eyes, self._alone):
             part()
         if self.with_meter:
             self._main_meter()
@@ -83,10 +90,14 @@ class FakeHouse:
         out = np.array(out).reshape(-1, 2)
         return np.r_[self.t0, out.ravel()], np.array([off] + [on, off] * len(out), object), out
 
+    def works(self, t, until):
+        """Before it breaks, and after somebody repaired it."""
+        return (t < until) | (t > until + self.repaired * DAY)
+
     def load(self, a, b, watts, until=None, line=None):
         """A device takes some watts from a to b; if it breaks, only until then. Returns the phase it hangs from."""
         a, b, line = np.atleast_1d(a), np.atleast_1d(b), int(self.lines.integers(self.phases)) if line is None else line
-        watts, ok = np.broadcast_to(watts, a.shape), np.ones(len(a), bool) if until is None else a < until
+        watts, ok = np.broadcast_to(watts, a.shape), np.ones(len(a), bool) if until is None else self.works(a, until)
         self.jumps += [(t, w, line) for t, w in zip(np.r_[a[ok], b[ok]], np.r_[watts[ok], -watts[ok]])]
         return line
 
@@ -140,6 +151,16 @@ class FakeHouse:
         self.acts = np.array([a for a in acts if self.t0 + 600 < a < self.t1 - 600])
         self.where = r.choice(len(self.rooms), len(self.acts), p=self.weight)
         self.stay = r.gamma(2, 150, len(self.acts))
+        dice = np.random.default_rng([self.seed, 12])  # of their own, so that the rest of the home stays the same
+        keep, self.holiday, self.guest = np.ones(len(self.acts), bool), None, None
+        if not self.rich and dice.random() < 0.3:  # everybody leaves for some days
+            a = self.t0 + DAY * dice.uniform(0.4, 1.0) * self.days
+            self.holiday = a, a + DAY * dice.uniform(5, 12)
+            keep &= (self.acts < self.holiday[0]) | (self.acts > self.holiday[1])
+        if not self.rich and dice.random() < 0.3 and len(self.rooms) > 3:  # a guest goes home, and nobody enters that room any more
+            self.guest = 3, self.t0 + DAY * dice.uniform(0.3, 0.7) * self.days
+            keep &= (self.where != 3) | (self.acts < self.guest[1])
+        self.acts, self.where, self.stay = self.acts[keep], self.where[keep], self.stay[keep]
         h = (self.acts - self.midnight) % DAY / 3600
         self.dark = (h < 7.8) | (h > 17.2)
 
@@ -161,7 +182,7 @@ class FakeHouse:
                 t = a[-1] + r.uniform(1200, 5400)
 
     def _lamps(self):
-        r, self.lamps = self.r, []
+        r, self.lamps, self.used = self.r, [], []
         self.lit = [i for i in range(len(self.rooms)) if r.random() < (0.6 if self.rich else 0.4)]
         self.automatic = [i for i in range(1, len(self.rooms)) if r.random() < 0.15]  # rooms where the motion sensor switches the light on
         for i, room in enumerate(self.rooms):
@@ -194,6 +215,7 @@ class FakeHouse:
                 line = self.load(p[:, 0] + 0.5, p[:, 1] + 0.5, w * size, until)
                 self.effect[e] = dict(watts=0.0 if until == self.t0 else w * float(np.median(size[size > 0])), room=i, kind="light", lines=[line])
                 self.lamps.append((i, p, w * r.uniform(4, 12) * size, until))
+                self.used.append((i, p))
                 if w > 20 and until is None and size.all() and (r.random() < 0.15 or "estimate_lies" in self.faults):  # the watts that somebody wrote in the settings of a lamp
                     lies = self.fault("estimate_lies", when=self.t0)
                     m, _ = self.new("sensor", shown, "", p.ravel(), np.array([str(round(w * (float(r.uniform(3, 6)) if lies else 1.0), 1)), "0"] * len(p), object), cls="power", unit="W", kind="measurement", platform="powercalc",
@@ -209,7 +231,7 @@ class FakeHouse:
                 if j == i:
                     k = np.maximum(np.searchsorted(p[:, 0], t, side="right") - 1, 0)
                     on = (t >= p[k, 0]) & (t < p[k, 1])
-                    v = v + (on if until is None else on & (p[k, 0] < until)) * lux[k]
+                    v = v + (on if until is None else on & self.works(p[k, 0], until)) * lux[k]
             self.new("sensor", self.rooms[i], self.words[6], *self.changes(t, np.round(v * r.normal(1, 0.02, len(v)))), cls="illuminance", unit="lx", kind="measurement")
 
     def _covers(self):
@@ -292,7 +314,7 @@ class FakeHouse:
             calls, w = np.array(calls), r.uniform(25, 60)
             until = q if (dead := self.fault("pump_dies", when=(q := self.some_time()), watts=w)) else None
             tt = self.regular(900.0)
-            temperature = self._room(tt, calls if until is None else calls[calls[:, 0] < until], 0.35)
+            temperature = self._room(tt, calls if until is None else calls[self.works(calls[:, 0], until)], 0.35)
             self.warm[i] = tt, temperature
             edges = np.r_[self.t0, calls.ravel()]
             when = np.r_[edges, tt]
@@ -345,7 +367,72 @@ class FakeHouse:
             if self.fault("air_stops", entity=e, when=(q := self.some_time())):
                 for x in (e, f):
                     t, v = self.series[x]
-                    self.series[x] = t[t < q], v[t < q]
+                    self.series[x] = t[self.works(t, q)], v[self.works(t, q)]
+
+    def _habits(self):
+        """What people do together without any device having to do with the other. With dice of their own, so that the rest of the home stays the same."""
+        keep, self.r = self.r, np.random.default_rng([self.seed, 11])
+        r, n, acts = self.r, len(self.rooms), self.acts
+        moved = np.r_[True, self.where[1:] != self.where[:-1]]
+        self.crossed = {i: np.sort((acts - r.uniform(3, 40, len(acts)))[moved & (self.where != i) & (r.random(len(acts)) < 0.8)]) for i in {min(6, n - 1), int(r.integers(n))}}  # the rooms that one crosses to reach the others
+
+        def plug(room, name, p, w, every):
+            """A plug that is always on, and measures what somebody switches on and off by hand. Returns when it said so."""
+            e, d = self.new("switch", self.rooms[room], "", [self.t0], ["on"], platform="tplink", name=name)
+            line, tt = self.load(p[:, 0], p[:, 1], w), np.sort(np.r_[self.regular(every), p.ravel() + r.uniform(0.2, 2, p.size)])  # a big change is told at once
+            k = np.maximum(np.searchsorted(p[:, 0], tt, side="right") - 1, 0)
+            m, _ = self.new("sensor", self.rooms[room], "", *self.changes(tt, np.round(np.where((tt >= p[k, 0]) & (tt < p[k, 1]), w * r.normal(1, 0.01, len(tt)), 0.4), 1)), cls="power", unit="W", kind="measurement", device=d, platform="tplink", name=name)
+            self.effect[e] = self.effect[m] = dict(watts=w, room=room, kind="plug", lines=[line])
+            return [tt[np.minimum(np.searchsorted(tt, q), len(tt) - 1)] for q in p.T]
+
+        often = [q for q in self.used if len(q[1]) >= 12]
+        if often and r.random() < 0.6:  # who enters the study switches on the light and then the computer; who leaves switches off the computer and then the light, or the other way round
+            room, p = often[int(r.integers(len(often)))]
+            p = p[r.random(len(p)) < 0.9]
+            a, b = p[:, 0] + r.uniform(3, 25, len(p)), p[:, 1] + (r.uniform(-40, -3, len(p)) if r.random() < 0.6 else r.uniform(3, 25, len(p)))
+            b = np.minimum(np.maximum(b, a + 5), np.r_[a[1:] - 5, self.t1])
+            if (b > a).all():
+                plug(room, "Computer", np.c_[a, b], r.uniform(50, 180), 10.0)
+        if r.random() < 0.4:  # a lamp behind the television that follows it by itself: when the plug says that it draws power, the lamp goes on
+            a = acts[(self.where == 0) & self.dark & (r.random(len(acts)) < 0.12)]
+            _, _, p = self.on_off(a, a + r.uniform(1800, 9000, len(a)))
+            if len(p) > 6:
+                on, off = plug(0, "Television plug", p, r.uniform(70, 160), 10.0)
+                on, off, w = on + r.uniform(0.2, 2, len(on)), off + r.uniform(0.2, 2, len(off)), float(r.uniform(4, 10))
+                e, _ = self.new("light", self.rooms[0], "", np.r_[self.t0, np.c_[on, off].ravel()], ["off"] + ["on", "off"] * len(on), platform="hue", name="Backlight")
+                self.effect[e] = dict(watts=w, room=0, kind="light", lines=[self.load(on + 0.3, off + 0.3, w)])
+        if r.random() < 0.3 and any(i == 1 for i, _ in self.used):  # the hood over the hob, that Home Assistant does not know, goes on with the light of the kitchen
+            p = next(p for i, p in self.used if i == 1)
+            p = p[r.random(len(p)) < 0.6]
+            self.load(p[:, 0] + r.uniform(2, 20, len(p)), p[:, 1] - r.uniform(1, 30, len(p)), r.uniform(60, 140))
+        if r.random() < 0.4:  # a lamp that a timer lights at every sunset, whoever is at home, and that they also use by hand
+            i = 0 if r.random() < 0.5 else min(6, n - 1)
+            a = np.r_[self.midnight + DAY * np.arange(self.days + 1) + 3600 * 17.3 + 90 * np.arange(self.days + 1) + r.uniform(0, 3, self.days + 1), acts[(self.where == i) & (r.random(len(acts)) < 0.15)]]
+            a = a[(a > self.t0 + 600) & (a < self.t1 - 600)]
+            t, v, p = self.on_off(a, a + r.uniform(1200, 7200, len(a)))
+            w = float(r.uniform(4, 12))
+            e, _ = self.new("light", self.rooms[i], "", t, v, platform="hue", name="Evening lamp")
+            self.effect[e] = dict(watts=w, room=i, kind="light", lines=[self.load(p[:, 0] + 0.5, p[:, 1] + 0.5, w)])
+        if r.random() < 0.4 and n > 3:  # "everything on", from the phone: it reaches the room of the guests too, and nobody goes there with it
+            a = acts[r.random(len(acts)) < 0.05]
+            if len(a) > 6:
+                for k, i in enumerate((0, 3)):
+                    own = acts[(self.where == i) & self.dark & (r.random(len(acts)) < 0.5)]
+                    t, v, p = self.on_off(np.r_[a + 0.4 * k, own], np.r_[a, own] + r.uniform(600, 5400, len(a) + len(own)))
+                    w = float(r.uniform(4, 12))
+                    e, _ = self.new("light", self.rooms[i], "", t, v, platform="hue", name=("Ceiling lamp", "Bedside lamp")[k])
+                    self.effect[e] = dict(watts=w, room=i, kind="light", lines=[self.load(p[:, 0] + 0.5, p[:, 1] + 0.5, w)])
+        if r.random() < 0.5:  # a fridge that tells about its two doors, and has a third entity for "the door" that nobody ever updated
+            for k, share in enumerate((0.35, 0.05)):
+                a = acts[(self.where == 1) & (r.random(len(acts)) < share)]
+                t, v, _ = self.on_off(a + 2, a + 2 + r.uniform(4, 30, len(a)))
+                self.new("binary_sensor", self.rooms[1], "", t, v, cls="door", device="fridge", platform="home_connect", name=("Fridge door", "Freezer door")[k])
+            for domain, name, v in (("sensor", "Door", "open" if r.random() < 0.5 else "closed"), ("switch", "Super cooling", "off"), ("select", "Mode", "eco")):
+                self.new(domain, self.rooms[1], "", [self.t0], [v], cls="enum" if domain == "sensor" else None, device="fridge", platform="home_connect", name=name)
+            for e in self.entities:
+                if e["device"] == "fridge":
+                    e["device_name"], e["domains"] = "Fridge", ["binary_sensor", "select", "sensor", "switch"]
+        self.r = keep
 
     def _eyes(self):
         r = self.r
@@ -356,13 +443,14 @@ class FakeHouse:
             caught = r.random(mine.sum()) < 0.93
             a = self.acts[mine][caught] + (5.0 if i in self.automatic else r.uniform(-3, 5, caught.sum()))
             ghosts = r.uniform(self.t0 + 600, self.t1 - 600, r.poisson(self.days * 0.5))
-            a, b = np.r_[a, ghosts], np.r_[a + self.stay[mine][caught] * 0.8 + 60, ghosts + 60]
+            cross = self.crossed.get(i, np.zeros(0))
+            a, b = np.r_[a, ghosts, cross], np.r_[a + self.stay[mine][caught] * 0.8 + 60, ghosts + 60, cross + 45]
             hidden = len(self.truth)
             if self.fault("eye_dead", when=self.t0):
                 t, v = np.array([self.t0]), np.array(["off"], object)
             else:
                 if self.fault("eye_dies", when=(q := self.some_time())):
-                    a, b = a[a < q], b[a < q]
+                    a, b = a[self.works(a, q)], b[self.works(a, q)]
                 t, v, _ = self.on_off(a, b)
             e, d = self.new("binary_sensor", room, self.words[1], t, v, cls=str(r.choice(["motion", "occupancy"])))
             if len(self.truth) > hidden:
@@ -416,6 +504,7 @@ class FakeHouse:
         w = [120 / self.phases + self.power(t, line) for line in range(self.phases)]
         g = np.arange(self.t0, self.t1 + 600, 600)
         clouds, solar = r.uniform(0.3, 1, len(g)), 3000 if r.random() < 0.3 and not self.rich else 0
+        self.two_ways = solar > 0 and np.random.default_rng([self.seed, 13]).random() < 1 / 3  # a clamp around the cable measures how much flows, and not whether it comes in or goes out
 
         def sun(t):
             """An exchange meter with solar panels: what they make shows up as negative."""
@@ -423,7 +512,7 @@ class FakeHouse:
             return solar * np.maximum(0, np.sin((h - 7) / 11 * np.pi)) * (h > 7) * (h < 18) * np.interp(t, g, clouds)
         name, platform, box, self.meters = self.words[8] if self.language != "en" else "Main meter", None, None, []
         for line, x in enumerate(w):
-            x = x - sun(t) / self.phases
+            x = np.abs(x - sun(t) / self.phases) if self.two_ways else x - sun(t) / self.phases
             x = np.round(x + r.normal(0, 2 + 0.004 * np.abs(x)))
             platform = platform or str(r.choice(["shelly", "dsmr", "homewizard"]))
             e, box = self.new("sensor", None, name + (" L%d" % (line + 1) if self.phases > 1 else ""), *self.changes(t, x), cls="power", unit="W", kind="measurement", platform=platform, device=box)
@@ -488,10 +577,18 @@ class FakeHouse:
         return t2[o], v2[o]
 
     # --- ways out ---
-    def house(self):
-        """Straight into memory."""
+    def house(self, night=None, keeps=10):
+        """Straight into memory. `night`: as it was on that night, when the recorder remembered only some days: who had not changed for longer is known by its state, and nothing more."""
         from engine.house import House
-        return House([dict(e) for e in self.entities], {e: s for e, s in self.series.items() if len(s[0])}, self.energy, starts=self.starts)
+        series = {e: s for e, s in self.series.items() if len(s[0])}
+        if night is not None:
+            first, cut = night - keeps * DAY, {}
+            for e, (t, v) in series.items():
+                i, j = np.searchsorted(t, [first, night])
+                if j:
+                    cut[e] = (t[i:j], v[i:j]) if j > i else (np.array([first]), v[i - 1: i])
+            series = cut
+        return House([dict(e) for e in self.entities], series, self.energy, starts=[s for s in self.starts if night is None or night - keeps * DAY < s < night])
 
     def write(self, folder, zone="Europe/Amsterdam"):
         """The same home as a real configuration folder of Home Assistant: its database and its registries."""
@@ -530,4 +627,4 @@ DEMO = ("light_dies", "eye_dead", "plug_lies", "machine_trips", "wrong_room", "f
 
 def demo_house(number=0):
     """The home of the pictures in the README, or another one for every other number."""
-    return FakeHouse(number or 62, DEMO, days=21, rich=True, language="en", meter=True, now=time.time() if number else 1.7979e9).house()
+    return FakeHouse(number or 98, DEMO, days=21, rich=True, language="en", meter=True, now=time.time() if number else 1.7979e9).house()
