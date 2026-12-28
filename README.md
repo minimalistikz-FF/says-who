@@ -1,18 +1,18 @@
 <h1 align="center">Every device<br>needs a witness.</h1>
 
 <p align="center">
-  Your light says it's on. Your blind says it's closed. Your motion sensor says nobody came.<br>
+  Your freezer says it's on. Your heating says it's heating. Your motion sensor says nobody came.<br>
   <b>Says who?</b>
 </p>
 
 <p align="center">
-  <a href="https://minimalistikz-ff.github.io/says-who/"><img src="docs/images/hero.svg" width="880" alt="Two lamps say that they are on. The electricity meter saw 14 watts for the first and nothing for the second: that one is broken."></a>
+  <a href="https://minimalistikz-ff.github.io/says-who/demo.html"><img src="docs/images/unseen.svg" width="880" alt="Everything looks normal. A freezer says: I'm on. A motion sensor says: I see nobody. Says who? The plug of the freezer: not started for 13 hours. The light of the room: somebody here switched me on."></a>
 </p>
 
 <p align="center">
   <a href="#install-it-in-three-steps"><img src="docs/images/button-install.svg" height="46" alt="Install it"></a>&nbsp;
-  <a href="https://minimalistikz-ff.github.io/says-who/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/button-break-dark.svg"><img src="docs/images/button-break-light.svg" height="46" alt="Break a bulb"></picture></a>&nbsp;
-  <a href="https://minimalistikz-ff.github.io/says-who/demo.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/button-home-dark.svg"><img src="docs/images/button-home-light.svg" height="46" alt="See a whole home"></picture></a>
+  <a href="https://minimalistikz-ff.github.io/says-who/demo.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/button-home-dark.svg"><img src="docs/images/button-home-light.svg" height="46" alt="See a whole home"></picture></a>&nbsp;
+  <a href="https://minimalistikz-ff.github.io/says-who/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/button-break-dark.svg"><img src="docs/images/button-break-light.svg" height="46" alt="Break a bulb"></picture></a>
 </p>
 
 <p align="center">
@@ -20,17 +20,29 @@
   <sub>Made by <a href="https://www.zornetta.com">www.zornetta.com</a></sub>
 </p>
 
-**Says Who** is an integration for Home Assistant that tells you **which of your devices really work**. Every night, with the sensors you already have, it finds who else noticed each of them: the meter that feels the lamp, the thermometer that feels the heating, the light that somebody switches on under the nose of a motion sensor. When a witness stops noticing a device, you know what broke and since when. And before anything breaks, you know **how many days would pass before you noticed**.
+A dead bulb you see by yourself. **Says Who** is an integration for Home Assistant that looks for what you do **not** see: the faults that make no noise, while every card on the dashboard looks normal.
 
-No configuration, no cloud, no new hardware.
+| What the dashboard says | What may be going on |
+| --- | --- |
+| The freezer is on | It has not started for hours, or it never stops |
+| The motion sensor sees nobody | It is online, and blind: people use that room every day |
+| The plug is off | Its relay is welded, and the current still flows |
+| The thermostat is heating | The room does not get any warmer |
+| The blind is closed | It takes longer than it used to, or its motor never moved |
+| The oven is on | The voltage falls too much: a weak line, or a loose terminal |
+| The water meter goes up | It never rests, not even at night |
+
+Every night, with the sensors you already have, it learns by itself who notices what: the thermometer that feels the heating, the plug that feels the freezer, the meter that feels them all. When something changes, it tells you what and since when. It cannot see the future. It shows the signs, while there is still time to have a look.
+
+No configuration, no cloud, no new hardware. [What each check needs](#not-only-lights)
 
 ## Why
 
-Home Assistant shows what it asked for, not what happened. A lamp with a burnt bulb is "on". A blind with a broken strap is "closed". A thermostat with a stuck valve is "heating". A motion sensor behind a new plant says "clear", for months.
-
-There are good tools for devices that **do not answer**: unavailable, silent, low battery. But the worst failures answer perfectly. You find them by chance, on the evening you need them.
+Home Assistant shows what a device says about itself. There are good tools for devices that **do not answer**: unavailable, silent, low battery. But the worst failures answer perfectly. You find them by chance, on the day you need them: the food that thawed, the alarm that did not see, the water bill.
 
 So we turned the question around. Not "does it answer?", but **"who else saw it?"**
+
+And before anything breaks, it tells you **how many days would pass before you noticed**, and which sensor would make them fewer.
 
 ## What you see
 
@@ -126,6 +138,14 @@ Everything it checks, 26 questions every night. Each one starts by itself if you
 - **It stays at home, and only reads.** No cloud, no account, no command ever sent to a device.
 
 ## How it works
+
+The simplest example is a lamp. It says that it is on, and the electricity meter knows better:
+
+<p align="center">
+  <a href="https://minimalistikz-ff.github.io/says-who/"><img src="docs/images/hero.svg" width="690" alt="Two lamps say that they are on. The electricity meter saw 14 watts for the first and nothing for the second: that one is broken."></a>
+</p>
+
+It is the same for everything else:
 
 <p align="center">
   <picture>

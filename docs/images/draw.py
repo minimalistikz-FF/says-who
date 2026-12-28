@@ -241,6 +241,27 @@ def cast():
     return "Eight devices and who can tell. " + alt.replace("Nobody: Says who?", "Says who? Nobody can tell."), "".join(f'<g transform="translate({20 + 600 * (i % 2)} {14 + 250 * (i // 2)})">{talk(*q)}</g>' for i, q in enumerate(talks))
 
 
+# Percent of the ten seconds: at 25 the witnesses speak, at 94 again from the start. Without motion there is only the end.
+UNSEEN = """
+.calm{animation:calm 10s infinite}.late{animation:late 10s infinite}
+@keyframes calm{0%,22%{opacity:1}26%,94%{opacity:0}100%{opacity:1}}@keyframes late{0%,22%{opacity:0}26%,94%{opacity:1}100%{opacity:0}}
+"""
+
+
+def unseen():
+    """The opening: everything looks normal, until somebody else speaks."""
+    freezer = ("fridge", "Freezer", "I'm on."), ("plug", "Its plug", ["Not started", "for 13 hours."])
+    eye = ("eye", "Motion sensor", "I see nobody."), ("light", "Light", ["Somebody here", "switched me on."])
+    calm, late = letters("Everything looks normal.", 600, 150, 58, "middle"), letters("Says who?", 600, 150, 58, "middle")
+    for i, (a, b) in enumerate((freezer, eye)):
+        left = 118 + (width(a[2], 22) + 48) / 2
+        quiet = disc(52, 52, a[0], a[1]) + says([a[2]], left, 18, 22, "l", (96, 56), 50, (24, 21), 1.5, 20, 10)
+        place = lambda body: f'<g transform="translate({22 + 598 * i} 240)">{body}</g>'  # noqa: B023, E731
+        calm, late = calm + place(quiet), late + place(talk(a, b, "fault"))
+    return ("Everything looks normal. A freezer says: I'm on. A motion sensor says: I see nobody. Says who? The plug of the freezer: not started for 13 hours. The light of the room: somebody here switched me on.",
+            part("calm", calm) + part("late", late))
+
+
 def arrow(points):
     """From the first point to the last, with a tip that looks where it goes: always to the right."""
     x, y = points[-1]
@@ -306,6 +327,8 @@ def save(name, w, h, title, style, body):
 
 title, body = hero()
 save("hero.svg", 1200, 600, title, ".before{opacity:0}" + STYLE.format(**POSTER, motion=STORY), field(1200, 600, 28) + body + signature(1200, 600, site=True))
+title, body = unseen()
+save("unseen.svg", 1200, 600, title, ".calm{opacity:0}" + STYLE.format(**POSTER, motion=UNSEEN), field(1200, 600, 28) + body + signature(1200, 600, site=True))
 title, body = sheet()
 for theme, colours in THEMES.items():
     save(f"how-{theme}.svg", 1200, 1112, title, STYLE.format(**colours, motion=""), body + signature(1200, 1112))
