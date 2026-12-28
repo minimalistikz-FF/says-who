@@ -82,20 +82,22 @@ None of the 49 alarms of REFIT was called *not working*, and 5 of the 36 of CASA
 
 ### Broken in secret
 
-In the same recordings we broke one thing at a time, and repaired it two weeks later. In REFIT an appliance goes on saying that it is on, and its watts are taken out of the main meter. In CASAS a motion sensor keeps answering, and notices nobody any more. Only what had a witness on the night before can be broken in this trial.
+In the same recordings we broke one thing at a time, and repaired it two weeks later. In REFIT the switch of an appliance goes on and off at the hours of another month, so the main meter cannot have noticed it. In CASAS a motion sensor keeps answering, and notices nobody any more. Only what had a witness on the night before can be broken in this trial. And it counts only if somebody could know: we left out 6 appliances that nobody used in those two weeks, and 8 in two homes where the whole recording, main meter included, had stopped for all that time. There Says Who said nothing at all.
 
 | | Appliances (REFIT) | Motion sensors (CASAS) |
 | --- | --- | --- |
-| Broken | 167 | 80 |
-| Found within the two weeks | **112** | **76** |
+| Broken | 152 | 80 |
+| Found within the two weeks | **128** | **76** |
 | Time to know (median) | 2.9 days | 1.9 days |
-| Nine out of ten within | 8.9 days | 4.9 days |
-| The day it broke was wrong by (median) | 0.4 days | 0.2 days |
-| Then on the page, until it was repaired | 95% of the nights | 100% of the nights |
-| After the repair, gone in (median) | 0.9 days | 0.9 days |
-| Still there ten days after the repair | 1 | 1 |
+| Nine out of ten within | 9.2 days | 4.9 days |
+| The day it broke was wrong by (median) | 0.7 days | 0.2 days |
+| Then on the page, until it was repaired | 96% of the nights | 100% of the nights |
+| After the repair, gone in (median) | 1.9 days | 0.9 days |
+| Still there ten days after the repair | 4 | 1 |
 
-One appliance out of three was missed. We looked again at 45 of those 55, one by one. In 26 of them there had been, in two weeks, fewer than three uses that count: in a real kitchen many things go on together, and an event that could belong to something else is not counted. With fewer than three it does not judge. No appliance was called *not working*: a plug that draws nothing may simply have nothing plugged into it, so they are all *worth a look*. Of the 76 sensors, 45 were called *not working*.
+What is used often is found: 113 of the 126 appliances that were used ten times or more. Of the other 26 it found 15. In a real kitchen many things go on together, and an event that could belong to something else is not counted. With fewer than three that count it does not judge.
+
+**We corrected this trial on the day it was published.** Before, it took the watts of the appliance out of the main meter, and it said 112 of 167. When we looked at the misses one by one, we saw that this made the meter drop some seconds before each use, which never happens in a home, and the engine was right not to trust it. Now the meter is left as it was recorded. The engine is the same. No appliance was called *not working*: a plug that draws nothing may simply have nothing plugged into it, so they are all *worth a look*. Of the 76 sensors, 45 were called *not working*.
 
 ### Who swears to a stranger?
 

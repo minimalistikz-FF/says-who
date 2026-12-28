@@ -233,7 +233,7 @@ A detector can be tested in two ways, and we did both. In **homes that we invent
 | In recordings of real homes | Result |
 | --- | --- |
 | Alarms with a real reason, in more than 25 years of nights | 83 of 85 |
-| Appliances that we broke in secret | 112 of 167 found, in 3 days (median) |
+| Appliances that we broke in secret | **128 of 152** found, in 3 days (median) |
 | Motion sensors that we blinded in secret | **76 of 80** found, in 2 days (median) |
 
 The engine was corrected on these real homes, so they are not new to it: [how it went the first time](docs/tested.md#as-they-are).

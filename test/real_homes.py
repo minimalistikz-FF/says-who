@@ -112,23 +112,13 @@ class Refit:
         ok = down - up > 25
         return (up[ok], down[ok]) if ok.sum() >= 6 else None
 
-    def home(self, a, days, broken=None):
-        """Main meter and switches of some days. `broken`: an appliance, and from when to when its watts are taken away from the main meter, while its switch goes on as always."""
+    def home(self, a, days):
+        """Main meter and switches of some days."""
         b = a + days * DAY
         i, j = np.searchsorted(self.t, [a, b])
         t, mains = self.t[i:j], self.watts[i:j, 0].astype(float)
         if len(t) < 1000 * days or np.sum(np.diff(mains) != 0) < 1500 * days:
             return None  # the main meter was not working
-        if broken:
-            k, p, q = broken
-            w = self.watts[i:j, k].astype(float)
-            steps = np.flatnonzero(np.abs(np.diff(w)) > max(25, 0.4 * np.percentile(w[w > 15], 75)))
-            steps = steps[(steps > 5) & (steps < len(w) - 8)]
-            own, felt = [np.array([np.median(x[s + 3: s + 6]) - np.median(x[s - 4: s - 1]) for s in steps]) for x in (w, mains)]
-            clear = np.abs(own) > 20
-            share = float(np.clip(np.median(felt[clear] / own[clear]), 0.2, 2)) if clear.any() else 1.0  # plugs and meter do not measure in the same way
-            out = (t >= p) & (t < q)
-            mains[out] = np.maximum(mains - share * np.max([np.roll(w, s) for s in (-1, 0, 1)], 0) * (w > 0), 0)[out]
         entities, series = [entity("sensor.main", "Main meter", None, "power", "W")], {"sensor.main": with_holes(t, mains.round().astype(int))}
         for k, name in enumerate(self.names, 1):
             for twin in (False, True) if BY_HAND.search(name) else ():
@@ -145,9 +135,24 @@ class Refit:
         return sorted({fact for fact, witness, how, broken, *_ in links if fact.startswith("switch.own_") and how != "people" and not broken})
 
     def break_it(self, a, days, eid, p, q):
-        home = self.home(a, days, (int(eid.rsplit("_", 1)[1]), p, q))
-        t, s = home[1][eid]
-        return home, t[s == "on"]
+        """From p to q the switch says that it went on and off at the hours of four weeks away, so the main meter cannot have noticed it. The main meter is left as it was: to take the watts out
+        of it leaves marks that no real home has, just before each use. Its twin lived in the same hours, and is not there."""
+        entities, series = self.home(a, days)
+        b, k = a + days * DAY, int(eid.rsplit("_", 1)[1])
+        entities, _ = [e for e in entities if e["id"] != "switch.twin_%d" % k], series.pop("switch.twin_%d" % k, None)
+        shift = MONTH if b + MONTH < self.last else -MONTH
+        away = self.turns(a + shift, b + shift, k)
+        if away is None:
+            return None
+        up, down = (x - shift for x in away)
+        now = (up >= p) & (up < q)
+        t = series[eid][0][1:].reshape(-1, 2)
+        t = np.concatenate([t[(t[:, 0] < p) | (t[:, 0] >= q)], np.stack([up[now], down[now]], 1)])
+        t = t[np.argsort(t[:, 0])]
+        t[:-1, 1] = np.minimum(t[:-1, 1], t[1:, 0] - 1)
+        series[eid] = np.r_[a, t.ravel()], np.r_[["off"], np.tile(["on", "off"], len(t))].astype(object)
+        i, j = np.searchsorted(self.t, [t[:, 0] - 60, t[:, 0] + 60])
+        return (entities, series), t[j - i >= 5, 0]  # only the uses that the main meter could hear: for weeks, in some homes, it wrote nothing
 
     def truth(self, alarm, night, end):
         """How many readings a day the main meter really gave, before the day of the alarm and after it."""
@@ -302,7 +307,10 @@ def visit(job, what, folder, mode, first, nights):
         able = source.candidates(healthy["every"][-1]["links"]) if healthy["every"] else []
         p, q = a + (KEEPS + BREAKS - 1) * DAY + 3 * 3600, a + (KEEPS + REPAIRED - 1) * DAY + 3 * 3600
         for eid in able if what == "refit" else [able[i] for i in sorted(np.random.default_rng([7, sum(map(ord, job))]).permutation(len(able))[:3])]:
-            home, used = source.break_it(a, days, eid, p, q)
+            broke = source.break_it(a, days, eid, p, q)
+            if broke is None:
+                continue  # it was not used in the other month
+            home, used = broke
             r = live(*home, a, int(days - KEEPS), zone)
             out.append(dict(r, home=job, broken=eid, name=next(e["name"] for e in home[0] if e["id"] == eid), when=p, until=q, lost=int(np.sum((used >= p) & (used < q)))))
     print("  home %s: %d" % (job, len(out)), file=sys.stderr, flush=True)
@@ -326,6 +334,8 @@ def tell(what, mode, runs):
             known = [{f if what == "refit" else w for f, w, how, _ in r["every"][n]["links"] if (how != "people") == (what == "refit") and "twin_" not in f + w} for r in runs if len(r["every"]) > n]
             print("  with a witness on night %d: %d, in %d homes" % (n, sum(map(len, known)), len(known)))
         return
+    never = [r for r in runs if not r["lost"]]  # not used while it was broken, or never with a witness that was recording: nobody could know
+    runs = [r for r in runs if r["lost"]]
     came, stayed, went, off, others, missed, red = [], [], [], [], [], [], 0
     for r in runs:
         t = np.array([n["night"] for n in r["every"]])
@@ -342,7 +352,9 @@ def tell(what, mode, runs):
         went.append((over[0] - r["until"]) / DAY if len(over) else np.inf)
         off += [abs(q["when"] - r["when"]) / DAY for q in mine if q["when"]][:1]
         red += any(q["state"] == "fault" for q in mine)
-    print("broken in secret: %d, all with a witness; found: %d, %d of them called not working" % (len(runs), len(came), red))
+    print("broken in secret, used and with a witness that was recording: %d; found: %d, %d of them called not working; left out, because nobody could know: %d" % (len(runs), len(came), red, len(never)))
+    often = [r for r in runs if r["lost"] >= 10]
+    print("  used ten times or more in the two weeks: %d, found %d" % (len(often), sum(not any(q.startswith("home %s, %s: %s," % (r["home"], date(r["when"]), r["name"])) for q in missed) for r in often)))
     print("  found after %.1f days (median), 9 out of 10 within %.1f; the day was wrong by %.2f days (median), 9 out of 10 by less than %.2f" % (*np.percentile(came, [50, 90]), *np.percentile(off, [50, 90])))
     print("  on the page in %.0f%% of the nights until it was repaired; gone %.1f days after that (median); after ten days still there: %d" % (100 * np.mean(stayed), np.median(went), np.sum(~np.isfinite(went))))
     print("  alarms about the others: %d" % len(others), Counter(q for _, q in others).most_common(8))
