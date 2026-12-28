@@ -20,7 +20,7 @@
   <sub>Made by <a href="https://www.zornetta.com">www.zornetta.com</a></sub>
 </p>
 
-**Says Who** is an integration for Home Assistant that checks your whole home, every night, with the sensors you already have. For each device it finds **who else can tell that it really works**: the meter that feels the lamp, the thermometer that feels the heating, the light that somebody switches on under the nose of a motion sensor. When a witness stops seeing a device, you know what broke and since when. And before anything breaks, you know **how many days would pass before you noticed**.
+**Says Who** is an integration for Home Assistant that tells you **which of your devices really work**. Every night, with the sensors you already have, it finds who else noticed each of them: the meter that feels the lamp, the thermometer that feels the heating, the light that somebody switches on under the nose of a motion sensor. When a witness stops seeing a device, you know what broke and since when. And before anything breaks, you know **how many days would pass before you noticed**.
 
 No configuration, no cloud, no new hardware.
 
@@ -31,6 +31,43 @@ Home Assistant shows what it asked for, not what happened. A lamp with a burnt b
 There are good tools for devices that **do not answer**: unavailable, silent, low battery. But the worst failures answer perfectly. You find them by chance, on the evening you need them.
 
 So we turned the question around. Not "does it answer?", but **"who else saw it?"**
+
+## What you see
+
+A page in the sidebar. The first line says whether something is not working, and below it there is what to do. Beside it, the last week of your home: a line for each device, and a mark for everything it did. **Green if another device noticed.**
+
+<p align="center">
+  <a href="https://minimalistikz-ff.github.io/says-who/demo.html">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/page-light.png">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.gif">
+      <img src="docs/images/page-light.gif" width="880" alt="2 devices are not working, 4 more things are worth a look. Beside them, the last 7 days of the home, one line for each device. The pointer stops on the light of the bathroom: lines join it to the main meter, the light sensor and the motion sensor that noticed it. Then it opens the evidence about the living room light: noticed almost always until 11 December, and almost never since.">
+    </picture>
+  </a>
+</p>
+
+Click a device and hear its witnesses. And get an answer to the question nobody asks: **if it broke today, when would you know?**
+
+<p align="center">
+  <a href="https://minimalistikz-ff.github.io/says-who/demo.html">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/device-dark.png">
+      <img src="docs/images/device-light.png" width="690" alt="Hallway light. Confirmed by the main meter, that feels 7 W when it works, 77 times out of 100. By chance it would be 28. If it broke in silence today, you would know in 9 days.">
+    </picture>
+  </a>
+</p>
+
+Nine days are too many? The page also says what one more sensor would change, before you buy it: with a light sensor in the hallway, it would be 21 hours.
+
+Two labels say how sure it is:
+
+| It says | It means |
+| --- | --- |
+| **Not working** | The data prove it, and nobody can have wanted it. Only these go among the repairs of Home Assistant |
+| **Worth a look** | Something changed, or is odd, and maybe you know why. Then press *Ignore*, and you do not hear about it any more |
+
+This is an invented home. [Open it and touch it](https://minimalistikz-ff.github.io/says-who/demo.html)
 
 ## Not only lights
 
@@ -76,40 +113,14 @@ Everything it checks, 26 questions every night. Each one starts by itself if you
 
 [Every check in detail: when it speaks, when it keeps quiet, how to write yours](docs/checks.md)
 
-## What you see
-
-A page in the sidebar. First what to look at, each with its evidence and what to do:
-
-<p align="center">
-  <a href="https://minimalistikz-ff.github.io/says-who/demo.html">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
-      <img src="docs/images/page-light.png" width="880" alt="49 devices, 42 have a witness. 3 broken, 3 to check. Living room light says it works, main meter disagrees: until 11 December it was noticed 94 times out of 100, since then 4 out of 100.">
-    </picture>
-  </a>
-</p>
-
-Then the question nobody asks: **if it broke today, when would you know?** And what one more sensor would change, device by device, before you buy it:
-
-<p align="center">
-  <a href="https://minimalistikz-ff.github.io/says-who/demo.html">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/when-dark.png">
-      <img src="docs/images/when-light.png" width="880" alt="If it broke today, when would you know? 17 devices the same day, 19 within a week, 1 within a month, 2 later, 7 never. With a light sensor in the hallway, the hallway light goes from 9 days to 21 hours.">
-    </picture>
-  </a>
-</p>
-
-This is an invented home. [Open it and touch it](https://minimalistikz-ff.github.io/says-who/demo.html): click a device, and hear its witnesses.
-
 ## Why it is different
 
 - **It asks for evidence.** It does not trust what a device says about itself. It looks for somebody independent who noticed.
-- **It knows what chance looks like.** A meter goes up all day long. So each answer is compared with the same hour of other days: "I feel 14 W, 97 times out of 100. By chance it would be 6."
-- **It says when you would know.** Every device gets its number of days, from how often you use it and how well its witness sees it. We checked the promise: in 114 invented homes where something broke, it took 0.91 times what was promised (median).
+- **It knows what chance looks like.** A meter goes up all day long. So each answer is compared with the same hour of other days: "Feels 14 W when it works, 97 times out of 100. By chance it would be 6."
+- **It says when you would know.** Every device gets its number of days, from how often you use it and how well its witness sees it. We checked the promise: in 119 invented homes where something broke, it took 0.90 times what was promised (median).
 - **It finds the culprit.** If the meter still feels everything else, the lamp is broken. If it feels nothing any more, it is the meter.
 - **It admits what it cannot know.** "Nobody can tell" is an answer, and it comes with the sensor that would change it.
-- **It does not cry wolf.** In 200 healthy invented homes, with new noisy loads and people who begin to dim their lamps, it was wrong 3 times: lamps that had got a bulb too small for the meter to feel.
+- **It does not cry wolf.** In 200 healthy invented homes, with new noisy loads, smaller bulbs and people who begin to dim their lamps, there was no false alarm. When it is not sure, it says *worth a look* and not *not working*.
 - **It stays at home, and only reads.** No cloud, no account, no command ever sent to a device.
 
 ## How it works
@@ -140,9 +151,9 @@ Every link that was there and is gone is a finding. No thresholds in watts, no n
 - **It is a normal integration.** You add it from *Settings → Devices & services*. Three settings, all with a good default: how much history, at what time, and whether to use the repairs.
 - **It reads the recorder**: SQLite, MariaDB or PostgreSQL. The database is opened to read, never to write.
 - **It works at night**, in a separate process with the lowest priority. The invented home above, with 21 days of history, takes a second or two on a PC. Home Assistant does not notice.
-- **What it finds goes among the repairs**, and disappears when it is solved. The page has the evidence.
-- **For your automations** there are `sensor.says_who_broken`, `sensor.says_who_to_check`, `sensor.says_who_with_a_witness`, `sensor.says_who_last_diagnosis`, the button *Ask now* and the action `says_who.run`. [An example to copy](docs/install.md#tell-me-when-something-breaks)
-- **It never reads** people, phones, positions, cameras, calendars or messages. And it never commands anything.
+- **What does not work goes among the repairs**, and disappears when it is solved. What is only worth a look stays on the page.
+- **For your automations** there are `sensor.says_who_not_working`, `sensor.says_who_worth_a_look`, `sensor.says_who_confirmed`, `sensor.says_who_last_check`, the button *Check now* and the action `says_who.run`. [An example to copy](docs/install.md#tell-me-when-something-breaks)
+- **It never reads** people, phones, positions, camera pictures, calendars or notifications. And it never commands anything.
 
 ## It adapts to your home by itself
 
@@ -204,14 +215,17 @@ It needs Python 3.9 or newer, with numpy.
 
 The only way to know whether a detector tells the truth is to know the truth. So we invented homes, 14 to 28 days of life each, with people, noise, holes in the data and restarts, and we hid 19 kinds of faults in them. The last trial was on homes never used to tune anything:
 
-| | |
+| In the trial | Result |
 | --- | --- |
-| False alarms in 200 healthy homes | **0**, apart from 3 lamps with a much smaller bulb |
+| False alarms in 200 healthy homes | **0** |
 | Alarms about healthy devices in 380 homes with one fault | **0** |
-| Faults found, among those that somebody could see | **267 of 279** |
-| Faults without a witness | 54: 4 found in another way, 49 shown as *nobody can tell* or *almost*, 1 shown as working |
-| Witnesses that could not be true, with ten homes joined into one | 7 of 1,497 |
-| Days it took to know, against the days promised | **0.91 times** (median; 8 out of 10 between 0.47 and 1.73) |
+| Faults found, among those that somebody could see | **269 of 284** |
+| Faults that nobody could see | 43, and none of them was shown as confirmed |
+| With only the 10 days that Home Assistant keeps | **0** false alarms in 100 healthy homes, 124 faults found of 136 |
+| Witnesses that could not be true, with ten homes joined into one | 4 of 1,425 |
+| Days it took to know, against the days promised | **0.90 times** (median; 8 out of 10 between 0.45 and 1.52) |
+
+And one home is full of things that look broken and are right, from an aquarium that is always warm to an oven that nobody uses. Version 0.1.2 raised 12 alarms there. This one raises none.
 
 ✅ Installed and used by a test in the real Home Assistant, 2024.10 and 2026.12, with SQLite, MariaDB and PostgreSQL.<br>
 🧪 On real homes: only one so far. **[Tell us about yours](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml), also if it was wrong.**<br>
@@ -232,7 +246,7 @@ An idea, or a fault that it should have found? [Open an issue](https://github.co
 
 ## Read more
 
-| | |
+| Page | What is in it |
 | --- | --- |
 | [How it works](docs/how-it-works.md) | facts, witnesses, chance, evidence, and the formulas |
 | [Every check](docs/checks.md) | the 26 questions one by one, and how to write yours |

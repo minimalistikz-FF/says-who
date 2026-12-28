@@ -15,7 +15,8 @@ body:
       options:
         - It found something really broken
         - It found something wrong in the settings (a room, a calibration)
-        - It said that something was broken, and it was not
+        - It said that something was not working, and it was
+        - What it said was true, but I did not need to know it
         - Something was broken, and it did not say it
         - It did not start, or it gave an error
         - A bit of everything
@@ -25,7 +26,7 @@ body:
     id: found
     attributes:
       label: What did it say, and what was the truth?
-      placeholder: "It said that a blind had left no trace for 9 days. The strap was broken."
+      placeholder: "It said that a blind draws no power when it moves. Its motor was disconnected."
     validations:
       required: true
   - type: input

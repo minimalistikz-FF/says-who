@@ -7,8 +7,10 @@ import numpy as np
 
 from .checks import CHECKS, COMMANDS, MEASURES, Case
 from .house import DEAD
+from .life import life
 from .links import DOORS, EYES, days_to_notice
 
+FORMAT = 2  # of the answer: an integration that finds an older one among its files asks again
 ORDER = {"fault": 0, "warning": 1, "note": 2, "ok": 3, "error": 4}
 THE_LINE = {"line", "voltage"}  # they judge the electric line, not the sensor that measures it
 KINDS = (("cover", {"cover"}), ("climate", {"climate", "water_heater", "humidifier"}), ("lock", {"lock"}), ("robot", {"vacuum", "lawn_mower"}), ("eye", {"camera"}))
@@ -81,12 +83,26 @@ def diagnose(home, log=None, case=None):
         if log and time.time() - t > 0.05:
             log("  %-14s %.1f s" % (code, time.time() - t))
     found.sort(key=lambda r: (ORDER[r["state"]], order.index(r["code"])))
+    for r in found:
+        if r["about"]:  # the same thing tomorrow has the same key, and a worse one has another: who ignores it now will hear about that
+            r["key"] = "%s:%s:%s" % (r["code"], r["state"], home.who(r["about"][0])) + (":%d" % len(r["about"]) if r["kind"] in ("many", "together") else "")
     d = devices(home, {home.who(e) for r in found if r["code"] == "faults" for e in r["about"]})
     cards(home, x, d, found)
-    known = [v for v in d.values() if v["state"] != "absent"]
-    return plain(dict(days=home.days, start=home.start, end=home.end, entities=len(home.entities), states=sum(len(home.history(e)[0]) for e in home.entities), left_out=len(home.left_out),
-                meter=home.entities[x.meter]["name"] if x.meter else None, meter_id=x.meter, every=x.every, tried=len(x.tried), links=len(x.links) + len(x.companions), checks=len(CHECKS), findings=found, devices=d,
-                seen=sum(v["seen"] for v in known), known=len(known), week=sum(v["days"] <= 7 for v in known), advice=advice(home, x, d)))
+    week = life(home, x, d)
+    known = [v for v in d.values() if not v["absent"]]
+    return plain(dict(format=FORMAT, days=home.days, start=home.start, end=home.end, entities=len(home.entities), states=sum(len(home.history(e)[0]) for e in home.entities), left_out=len(home.left_out),
+                meter=home.entities[x.meter]["name"] if x.meter else None, meter_id=x.meter, every=x.every, tried=len(x.tried), links=len(x.links) + len(x.companions), checks=len(CHECKS), findings=found, issues=issues(home, d, found), devices=d,
+                seen=sum(v["seen"] for v in known), known=len(known), week=sum(v["days"] <= 7 for v in known), advice=advice(home, x, d), life=week))
+
+
+def issues(h, d, found):
+    """One for each thing to look at, the worst first: what several checks say about the same device is one story."""
+    r = {}
+    for i, q in enumerate(found):
+        if q["state"] in ("fault", "warning"):
+            k = h.who(q["about"][0])
+            r.setdefault("the line" if q["code"] in THE_LINE else k, []).append(i)
+    return [dict(state=found[v[0]]["state"], device=k if k in d else None, findings=v) for k, v in r.items()]
 
 
 def cards(h, x, d, found):
@@ -130,7 +146,7 @@ def cards(h, x, d, found):
             d[k]["findings"].append(i)
             if r["code"] in ("blind", "never_seen", "absent", "stuck_relay", "stopped", "gone") and r["state"] in ("fault", "warning") or r["code"] == "silent" and r["kind"]:
                 d[k]["dead"] = True  # it does not work, and now you know
-            if r["code"] == "silent" and r["state"] in ("ok", "warning") or r["code"] == "stopped" and r["state"] == "ok":
+            if r["code"] == "silent" and r["state"] in ("ok", "note") or r["code"] == "stopped" and r["state"] == "ok":
                 d[k]["days"] = min(d[k]["days"], r["values"]["limit"] / 24)  # if it stops, its silence gives it away
             if r["code"] in ("neighbours", "heating", "storage", "stuck_relay") and r["state"] == "ok" and r["by"]:
                 by = next((e for e in r["by"] if h.who(e) != k), r["by"][0])
@@ -143,8 +159,8 @@ def cards(h, x, d, found):
     for v in d.values():
         v["witnesses"].sort(key=lambda q: (q["broken"], q["role"] == "shared", q["days"]))
         worst = min((ORDER[found[i]["state"]] for i in v["findings"]), default=3)
-        v["state"] = ("absent" if v["absent"] else "fault" if worst == 0 else "warning" if worst == 1 else "seen" if v["seen"] else "soon" if v["wait"] or v["shared"]
-                      else "unseen" if v["used"] is None or v["used"] * h.days >= 5 else "idle")
+        v["proof"] = "absent" if v["absent"] else "seen" if v["seen"] else "soon" if v["wait"] or v["shared"] else "unseen" if v["used"] is None or v["used"] * h.days >= 5 else "idle"
+        v["state"] = "fault" if worst == 0 else "warning" if worst == 1 else v["proof"]
 
 
 def used(h, v):
@@ -173,7 +189,7 @@ def uses(h, v):
 
 def advice(h, x, d):
     """Which sensor to add, and how much sooner you would know about the devices that today nobody sees, or sees badly."""
-    weak = [v for v in d.values() if v["state"] not in ("absent", "fault", "idle") and v["days"] > 7]
+    weak = [v for v in d.values() if v["proof"] not in ("absent", "idle") and v["state"] != "fault" and v["days"] > 7]
     lit, areas, r = {h.entities[e].get("area") for e in x.light}, {}, []
     if not x.meter:
         r.append(dict(what="meter", area=None, for_=[v for v in weak if v["kind"] in ("light", "switch", "cover", "climate", "appliance")], hit=0.8, chance=0.15))

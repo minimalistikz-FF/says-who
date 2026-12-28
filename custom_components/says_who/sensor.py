@@ -6,17 +6,18 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .engine import words
 from .entity import SaysWhoEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
-    """Broken, to check, with a witness, and when it was asked."""
+    """What does not work, what is worth a look, what is confirmed, and when it was checked."""
     examiner = entry.runtime_data
     add([Found(examiner, "broken", "fault"), Found(examiner, "to_check", "warning"), Witnessed(examiner, "witnessed"), Asked(examiner, "last_diagnosis")])
 
 
 class Found(SaysWhoEntity, SensorEntity):
-    """How many findings of one kind, and about what."""
+    """How many devices have a problem of one kind, without those that somebody ignores: the numbers of the page."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
 
@@ -27,7 +28,7 @@ class Found(SaysWhoEntity, SensorEntity):
     @property
     def _found(self) -> list | None:
         d = self.examiner.diagnosis
-        return None if d is None else [f for f in d["findings"] if f["state"] == self.state_of]
+        return None if d is None else [q for q in words.issues(d, self.examiner.ignored) if q["state"] == self.state_of and not q["ignored"]]
 
     @property
     def native_value(self) -> int | None:
@@ -35,7 +36,7 @@ class Found(SaysWhoEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"devices": sorted({name for f in self._found or [] for name in f["names"][:3]})}
+        return {"devices": sorted({name for q in self._found or [] for name in q["findings"][0]["names"][:3]})}
 
 
 class Witnessed(SaysWhoEntity, SensorEntity):

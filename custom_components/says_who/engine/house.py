@@ -143,11 +143,25 @@ class House:
             self._per[eid, k] = t, np.r_[t[1:], self.end] if len(t) else t, s.astype(str)
         return self._per[eid, k]
 
+    def news(self, eid):
+        """The messages of a sensor: when, the last time each was confirmed, what. After a restart Home Assistant writes the last value again: until somebody confirms it, it is no news."""
+        t, s = self.history(eid)
+        said, dead = self._confirmed.get(eid, t), np.isin(s.astype(str), DEAD)
+        last = np.maximum.accumulate(np.where(dead, -1, np.arange(len(t))))  # the last valid message until each one
+        before = np.r_[-1, last[:-1]]
+        old = np.r_[False, dead[:-1]] & (before >= 0) & (s == s[np.maximum(before, 0)]) & (said - t < 60)
+        ok = ~dead & ~old
+        return t[ok], said[ok], s[ok]
+
     def silences(self, eid):
         """How long each gap between two messages lasted, and when it began. A value that is repeated is not silence."""
-        t, _ = self.history(eid)
-        said = self._confirmed.get(eid, t)
+        t, said, _ = self.news(eid)
         return np.r_[t[1:], self.end] - said, said
+
+    def changes(self, eid):
+        """When the value became another one."""
+        t, _, s = self.news(eid)
+        return t[np.r_[True, s[1:] != s[:-1]]] if len(t) else t
 
     def watched(self, eid):
         """Days of history of this entity: a device added yesterday is not judged."""

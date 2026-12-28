@@ -1,18 +1,24 @@
 """One home with everything wrong that trial.py does not hide, and its twin where the same devices are fine. Each check must speak in the first and keep quiet
-in the second:
+in the second. Both are full of things that seem wrong and are not:
 
     python test/checks.py
 """
 import contextlib
+import gzip
 import io
 import json
+import os
 import re
 import sys
 import tempfile
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import numpy as np
+for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ[v] = "1"  # one thread for each home, or they steal the processor from each other
+
+import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "custom_components/says_who"), str(ROOT / "test")]
@@ -51,7 +57,7 @@ def furnish(f, wrong):
 
     t = np.arange(a, b, 30.0)
     v = 230 + 3 * np.sin(t / 5000)
-    v[(t > a + 5 * DAY) & (t < a + 5 * DAY + 900)] -= 40 * wrong
+    v[(t > a + 5 * DAY) & (t < a + (6.5 if wrong else 5.02) * DAY)] -= 40  # half an hour is within the standard, a day and a half is not
     e, _ = new("sensor", "Attic", "Attic voltage", t, np.round(v, 1), cls="voltage", unit="V", kind="measurement")
     expect("voltage", "warning", e)
 
@@ -68,7 +74,7 @@ def furnish(f, wrong):
 
     e, _ = new("light", "Workshop", "Old lamp", *(([a, a + 9 * DAY], ["unavailable"] * 2) if wrong else pairs(opened, 300)))
     draws(opened, 300, 0 if wrong else 60)
-    expect("absent", "fault", e, "device")
+    expect("absent", "warning", e, "device")
 
     _, d = new("sensor", "Study", "Study air", slow, np.round(warm, 2), cls="temperature", unit="°C", kind="measurement")
     e, _ = new("sensor", "Study", "Study air", slow, ["unknown"] * len(slow) if wrong else np.round(450 + 20 * warm), cls="carbon_dioxide", unit="ppm", kind="measurement", device=d)
@@ -78,7 +84,8 @@ def furnish(f, wrong):
     expect("neighbours", "warning", e)
 
     e, _ = new("sensor", "Attic", "Attic remote", [a, b - DAY], [80, 8 if wrong else 79], cls="battery", unit="%", kind="measurement")
-    expect("battery", "fault", e)
+    expect("battery", "warning", e)
+    _, d = new("sensor", None, "Somebody's phone", slow, np.round(55 - 45 * np.cos((slow - b) / DAY * 2 * np.pi)), cls="battery", unit="%", kind="measurement", platform="mobile_app")  # at 10% every night, and nobody must change it
 
     e, _ = new("binary_sensor", "Attic", "Attic bridge", *pairs(np.arange(a, b, 2 * HOUR if wrong else 5 * DAY) + 60, 90), cls="connectivity")
     f.series[e] = f.series[e][0], np.array(["on" if x == "off" else "off" for x in f.series[e][1]], object)
@@ -92,6 +99,51 @@ def furnish(f, wrong):
         draws(np.array([day, day + 9 * HOUR]), run, 150)
     e, _ = new("cover", "Attic", "Attic awning", t, s)
     expect("cover_run", "warning", e)
+
+    # nobody can say that these two are broken: a plug with nothing in it any more, and an air conditioner that rests for the winter, off at the breaker
+    used = np.arange(a + 3 * HOUR, b - HOUR, 5 * HOUR)
+    e, _ = new("switch", "Attic", "Attic heater", *pairs(used, 900))
+    draws(used[used < b - 7 * DAY] if wrong else used, 900, 800)
+    expect("broken_link", "warning", e)
+    cool = np.arange(a + HOUR, a + 9 * DAY, 9 * HOUR)
+    t, s = np.r_[a, np.c_[cool, cool + 2 * HOUR].ravel()], ["off~off~20.0"] + ["cool~cooling~24.0", "off~off~23.0"] * len(cool)
+    e, _ = new("climate", "Attic", "Attic conditioner", np.r_[t, b - 6 * DAY] if wrong else t, s + ["unavailable"] * wrong)
+    draws(cool, 2 * HOUR, 700)
+    expect("gone", "warning", e)
+
+    # and these are fine, whatever they seem. Things that are never as warm as the room they are in
+    new("sensor", "Study", "Aquarium", slow, np.round(26 + np.cumsum(r.normal(0, 0.04, len(slow))) * 0.2 + r.normal(0, 0.03, len(slow)), 2), cls="temperature", unit="°C", kind="measurement")
+    new("sensor", "Study", "Wine cooler", slow, np.round(11 + 1.5 * np.sin(slow / 1500) + r.normal(0, 0.1, len(slow)), 1), cls="temperature", unit="°C", kind="measurement")
+    # an oven that is used every four days, and has nothing to say in between
+    roast = np.concatenate([q + np.arange(0, 2 * HOUR, 120) for q in np.arange(a + 10 * HOUR, b - 3.6 * DAY, 4 * DAY)])
+    new("sensor", None, "Oven", roast, np.round(20 + 160 * np.minimum(1, (roast - a - 10 * HOUR) % (4 * DAY) / HOUR) + r.normal(0, 1, len(roast)), 1), cls="temperature", unit="°C", kind="measurement")
+    # voltages that are not those of the mains: solar panels, a battery, a car that charges twice a week
+    sun = np.maximum(0, np.sin((slow - a) / DAY * 2 * np.pi))
+    for name, v in (("Solar panels", np.where(sun > 0.05, 340 + 40 * sun, 0)), ("Battery bank", 52 + 2 * sun), ("Car charger", np.where((slow - a) % (3 * DAY) < 4 * HOUR, 228.0, 0))):
+        new("sensor", None, name + " voltage", slow, np.round(v + r.normal(0, 0.3, len(slow)) * (v > 0), 1), cls="voltage", unit="V", kind="measurement")
+    # words that are not faults: a washing machine without errors, a camera that does its job, a radio with songs about trouble
+    wash = np.arange(a + 5 * HOUR, b - DAY, 2 * DAY)
+    new("sensor", "Bathroom", "Washing machine error", np.r_[a, np.c_[wash, wash + 2 * HOUR].ravel()], ["unavailable"] + ["no_error", "unavailable"] * len(wash))
+    _, d = new("camera", None, "Porch camera", [a], ["idle"])
+    new("sensor", None, "Porch camera last event", opened, ["Motion alarm", "Person", "Vehicle"] * (len(opened) // 3) + ["Person"] * (len(opened) % 3), device=d)
+    f.entities[-1]["domains"] = ["camera", "sensor"]
+    new("sensor", None, "Radio song", slow, ["%s number %d" % (("Stuck with you", "Fault line", "Morning")[i % 3], i) for i in range(len(slow))])
+    # soil that stays moist for days after every rain
+    rain = np.arange(a + DAY, b, 6 * DAY)
+    new("binary_sensor", None, "Flower bed", *(q[:-1] for q in pairs(rain, 4 * DAY)), cls="moisture")
+    # a boiler that has been warm for a week, and a machine with a switch that was never meant to cut its power
+    new("binary_sensor", None, "Boiler hot", [a, b - 7 * DAY], ["off", "on"], cls="heat")
+    boost, always = np.arange(a + 4 * HOUR, b - HOUR, 11 * HOUR), np.arange(a, b, 60.0)
+    _, d = new("switch", None, "Ventilation boost", *pairs(boost, 1200))
+    new("sensor", None, "Ventilation boost", always, np.round(40 + r.normal(0, 0.5, len(always)), 1), cls="power", unit="W", kind="measurement", device=d)
+    # a plug that writes nothing more once it is off, so that its last watts stay, and a floor that only keeps the room warm
+    t, s = pairs(np.arange(a + 2 * HOUR, b - HOUR, 9 * HOUR), 1800)
+    _, d = new("switch", "Cellar", "Cellar pump", t, s)
+    new("sensor", "Cellar", "Cellar pump", t[1::2] + 2, np.round(60 + r.normal(0, 0.5, len(t[1::2])), 1), cls="power", unit="W", kind="measurement", device=d)
+    draws(t[1::2], 1800, 60)
+    calls = np.arange(a + HOUR, b - 6 * HOUR, 8 * HOUR)
+    new("climate", "Cellar", "Cellar floor", np.r_[a, np.c_[calls, calls + 5 * HOUR].ravel()], ["heat~idle~20.0"] + ["heat~heating~20.0", "heat~idle~20.0"] * len(calls))
+    draws(calls, 5 * HOUR, 80)
 
     t, s, T = [a], ["heat~idle~20.0"], 20.0
     for x in np.arange(a + 3 * HOUR, b - 6 * HOUR, 8 * HOUR):
@@ -123,10 +175,10 @@ def furnish(f, wrong):
     e, _ = new("automation", None, "Watering", [a, a + DAY], ["off", "off" if wrong else "on"])
     expect("automations_off", "note", e)
 
-    done = b - (10 * DAY if wrong else 9 * HOUR)
-    e, _ = f.new("sensor", None, "", [a, done], ["%s+00:00" % np.datetime64(int(x), "s") for x in (a, done)], cls="timestamp", platform="backup", name="Last successful backup")
+    done = np.arange(a, b - (6 * DAY if wrong else 9 * HOUR), DAY)
+    e, _ = f.new("sensor", None, "", done, ["%s+00:00" % np.datetime64(int(x), "s") for x in done], cls="timestamp", platform="backup", name="Last successful backup")
     f.entities[-1]["id"], f.series["sensor.last_success"] = "sensor.last_success", f.series.pop(e)
-    expect("backup", "fault", "sensor.last_success")
+    expect("backup", "warning", "sensor.last_success")
 
     seen = np.arange(a + HOUR, b - 4 * DAY, 5 * HOUR)
     t, s = pairs(seen, 200)
@@ -135,11 +187,11 @@ def furnish(f, wrong):
 
     k = slow < b - (5 * DAY if wrong else 0)
     e, _ = new("sensor", None, "Greenhouse air", slow, np.round(np.where(k, warm - 3, warm[k][-1] - 3), 2), cls="temperature", unit="°C", kind="measurement")
-    expect("silent", "fault", e, "stuck")
+    expect("silent", "warning", e, "stuck")
 
     k = (slow < a + 8 * DAY) | (slow > a + 8 * DAY + (30 * HOUR if wrong else 0))
     e, _ = new("sensor", None, "Cellar air", slow[k], np.round(warm[k] - 8, 2), cls="temperature", unit="°C", kind="measurement")
-    expect("silent", "warning", e)
+    expect("silent", "note", e)
 
     starts = np.arange(a + 600, b - (3 * DAY if wrong else 0) - 2400, 2400.0)
     e, _ = new("sensor", "Attic", "Pond pump", np.r_[a, np.c_[starts, starts + 700].ravel()][: -1 if wrong else None], ([0] + [65, 0] * len(starts))[: -1 if wrong else None], cls="power", unit="W", kind="measurement")
@@ -161,7 +213,19 @@ def example():
     return json.loads("{%s}" % sentences)
 
 
-def judge(wrong, sentences):
+def misquoted():
+    """The sentences that the documents quote must be sentences that Says Who can say."""
+    say, out = words.Speaker().w["finding"], []
+    can = [re.compile(re.sub(r"\\{\w+\\}", ".+?", re.escape(v["title"] + "|" + v["text"]).replace(" a\\ day", " (?:a )?day")) + "(?: .*)?") for v in say.values() if isinstance(v, dict)]
+    for page in ("README.md", "docs/checks.md", "docs/how-it-works.md"):
+        for title, text in re.findall(r"^> \*\*(.+?)\*\* (.+)$", (ROOT / page).read_text(encoding="utf-8"), re.M):
+            if not any(c.fullmatch(title.rstrip(".") + "|" + text) for c in can):
+                out.append("%s: %s" % (page, title))
+    return out
+
+
+def judge(wrong):
+    sentences = example()
     f = FakeHouse(23, ("fridge_stops", "water_leaks", "goes_away") if wrong else (), days=21, rich=True, language="en", meter=True, now=1.7979e9)
     expected = furnish(f, wrong)
     h = f.house()
@@ -198,6 +262,47 @@ def long_stop():
     return found == [("stopped", f.truth[0]["entity"])], found
 
 
+def written_again():
+    """The battery of a thermometer dies, and the plug of a freezer that stopped does not answer right now. Home Assistant restarts, and writes the last values again: they are no news."""
+    f = FakeHouse(23, ("air_stops", "fridge_stops"), days=21, rich=True, language="en", meter=True, now=1.7979e9)
+    air, plug = (next(v["entity"] for v in f.truth if v["code"] == c) for c in ("air_stops", "fridge_stops"))
+    for hours in (60, 9, 1):
+        f.restart(f.t1 - hours * HOUR)
+    t, v = f.series[plug]
+    f.series[plug] = np.r_[t, f.t1 - 900], np.r_[v, np.array(["unavailable"], object)]
+    found = sorted((r["code"], r["state"], r["about"][0]) for r in diagnose.diagnose(f.house())["findings"] if r["state"] in ("fault", "warning", "error"))
+    return found == [("silent", "fault", air), ("stopped", "fault", plug)], found
+
+
+def lost_witness():
+    """From some day on the main meter speaks of something else. The devices did not all break in one evening: one line about the meter, and nothing about them."""
+    f = FakeHouse(23, (), days=21, rich=True, language="en", meter=True, now=1.7979e9)
+    t, v = f.series[f.meter]
+    after = t > f.t1 - 7 * DAY
+    v = v.copy()
+    v[after] = v[np.searchsorted(t, t[after] - 8.4 * DAY, side="right") - 1]
+    f.series[f.meter] = t, v
+    said = [r for r in diagnose.diagnose(f.house())["findings"] if r["state"] in ("fault", "warning", "error")]
+    return [(r["code"], r["state"], r["kind"], *r["about"]) for r in said] == [("broken_link", "warning", "common", f.meter)], [(r["code"], r["state"], r["kind"], r["names"]) for r in said]
+
+
+def left_behind():
+    """Devices that somebody removed years ago without deleting them: one line for all, and not twenty."""
+    f = FakeHouse(23, (), days=21, rich=True, language="en", meter=True, now=1.7979e9)
+    gone = {f.new("light", "Attic", "", [f.t0, f.t0 + 9 * DAY], ["unavailable"] * 2, name="Old lamp %d" % i)[0] for i in range(20)}
+    said = [r for r in diagnose.diagnose(f.house())["findings"] if r["state"] in ("fault", "warning", "error")]
+    return len(said) == 1 and said[0]["code"] == "absent" and set(said[0]["about"]) == gone, [(r["code"], r["state"], r["kind"], r["names"]) for r in said]
+
+
+def half_a_meter():
+    """The clamp of the main meter tells half of the truth. The plugs are all wrong by the same amount, so they are right: one line about the meter, and nothing about them."""
+    f = FakeHouse(23, (), days=21, rich=True, language="en", meter=True, now=1.7979e9)
+    t, v = f.series[f.meter]
+    f.series[f.meter] = t, np.array([x if x in ("unavailable", "unknown") else "%g" % (float(x) / 2) for x in v], object)
+    said = [r for r in diagnose.diagnose(f.house())["findings"] if r["state"] in ("fault", "warning", "error")]
+    return [(r["code"], r["state"], r["kind"], *r["about"]) for r in said] == [("meters", "warning", "main", f.meter)] and abs(said[0]["values"]["ratio"] - 0.5) < 0.05, [(r["code"], r["state"], r["kind"], r["names"], r["values"].get("ratio")) for r in said]
+
+
 def abroad():
     """A home keeps its own hours, also when a computer that lives elsewhere reads it: from its folder, and from the file of export.py. And both know when Home Assistant started."""
     f, told, own = FakeHouse(5, (), days=8, rich=False, language="en", meter=True, now=time.time() - 60), [], sys.argv
@@ -219,10 +324,26 @@ def abroad():
     return told == [("Asia/Tokyo", 9)] * 2 and all(np.allclose(s, f.starts, atol=0.001) for s in starts), (told, starts, f.starts)
 
 
+def private():
+    """People, their phones, the room they are in, pictures and notifications are never read, whatever kind of entity holds them."""
+    f = FakeHouse(5, (), days=8, rich=False, language="en", meter=True, now=time.time() - 60)
+    for domain, platform in (("person", "person"), ("device_tracker", "mobile_app"), ("sensor", "mobile_app"), ("sensor", "bermuda"), ("sensor", "places"), ("camera", "generic"), ("calendar", "local_calendar"), ("notify", "notify")):
+        f.new(domain, None, "Secret", [f.t0, f.t1 - DAY], ["secret one", "secret two"], platform=platform)
+    f.new("sensor", None, "Doorbell", [f.t0, f.t1 - DAY], ["ready", "ringing"])
+    with tempfile.TemporaryDirectory() as d:
+        f.write(d)
+        out = io.BytesIO()
+        export.export(d, out)
+    text = gzip.decompress(out.getvalue()).decode().lower()
+    return "secret" not in text and "ringing" in text, sorted(set(re.findall(r'"id": "([a-z_]+\.[^"]*secret[^"]*)"', text)))
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    good, sentences = True, example()
-    (expected, sick, broken), (_, healthy, crashed) = judge(True, sentences), judge(False, sentences)
+    good = True
+    with ProcessPoolExecutor(min(7, os.cpu_count() or 1)) as p:
+        homes = [p.submit(judge, True), p.submit(judge, False), *map(p.submit, (just_restarted, long_stop, written_again, lost_witness, half_a_meter, left_behind, abroad, private))]
+        (expected, sick, broken), (_, healthy, crashed), (calm, alarms), (rested, found), (awake, old), (one, said), (half, half_said), (short, long), (at_home, told), (discreet, leaked) = [q.result() for q in homes]
     for q in expected:
         ok = q in sick and q not in healthy
         good &= ok
@@ -230,16 +351,20 @@ def main():
     more = [q for q in healthy if q[1] in ("fault", "warning")]
     print("in the healthy home: %s" % ([healthy[q]["title"] for q in more] or "no alarm"))
     tried = {q[0] for q in expected} | {"broken_link", "never_seen", "weaker", "wrong_room", "meters", "line", "faults", "stuck_relay"}  # the second group is for trial.py
-    calm, alarms = just_restarted()
     print("%s right after a restart nothing breaks, and who was taken out of the recorder is left alone%s" % (("ok   ", "") if calm else ("FAIL ", " %s %s" % alarms)))
-    rested, found = long_stop()
     print("%s a fridge that breaks is found also if Home Assistant had been off for hours%s" % (("ok   ", "") if rested else ("FAIL ", " %s" % found)))
-    at_home, told = abroad()
+    print("%s an old value that Home Assistant writes again is no news%s" % (("ok   ", "") if awake else ("FAIL ", " %s" % old)))
+    print("%s when the main meter goes wrong, one line says so and no device is blamed%s" % (("ok   ", "") if one else ("FAIL ", " %s" % said)))
+    print("%s when the main meter reads half, the line is about the meter and not about the plugs%s" % (("ok   ", "") if half else ("FAIL ", " %s" % half_said)))
+    print("%s twenty devices that nobody has any more are one line%s" % (("ok   ", "") if short else ("FAIL ", " %s" % long)))
     print("%s the hours and the starts are those of the home, wherever it is read%s" % (("ok   ", "") if at_home else ("FAIL ", " %s %s %s" % told)))
+    print("%s people, phones, pictures and notifications are not read%s" % (("ok   ", "") if discreet else ("FAIL ", " %s" % leaked)))
+    lies = misquoted()
+    print("sentences quoted in the documents that it cannot say: %s" % (lies or "none"))
     print("checks without a test: %s" % ([c for c, _ in checks.CHECKS if c not in tried] or "none"))
     for e in broken + crashed:
         print("CRASHED", e)
-    sys.exit(not (good and calm and rested and at_home) or bool(more or broken or crashed))
+    sys.exit(not (good and calm and rested and awake and one and half and short and at_home and discreet) or bool(more or broken or crashed or lies))
 
 
 if __name__ == "__main__":

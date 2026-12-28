@@ -3,7 +3,7 @@
     python docs/images/draw.py
 
 The sheets of the README and two of its buttons come in a light and a dark version; the opening picture, the icon and the preview for links have the colour of the
-project. All shapes and letters are original.
+project. All shapes and letters are original, by minimalistikz.
 """
 from math import cos, pi, sin
 from pathlib import Path
@@ -277,6 +277,11 @@ def mark():
     return balloon(9, 11, 46, 34, "b", 27, (17, 56), 11, 5) + eye(32, 28, 16)
 
 
+def signature(w, h):
+    """In the corner, as in every comic."""
+    return f'<g opacity=".75">{letters("minimalistikz", w - 34, h - 24, 19, "end")}</g>'
+
+
 def save(name, w, h, title, style, body):
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img"><title>{title}</title>{f"<style>{style}</style>" if style else ""}'
@@ -286,18 +291,18 @@ def save(name, w, h, title, style, body):
 
 
 title, body = hero()
-save("hero.svg", 1200, 600, title, ".before{opacity:0}" + STYLE.format(**POSTER, motion=STORY), field(1200, 600, 28) + body)
+save("hero.svg", 1200, 600, title, ".before{opacity:0}" + STYLE.format(**POSTER, motion=STORY), field(1200, 600, 28) + body + signature(1200, 600))
 title, body = sheet()
 for theme, colours in THEMES.items():
-    save(f"how-{theme}.svg", 1200, 720, title, STYLE.format(**colours, motion=""), body)
+    save(f"how-{theme}.svg", 1200, 752, title, STYLE.format(**colours, motion=""), body + signature(1200, 752))
 title, body = cast()
 for theme, colours in THEMES.items():
-    save(f"who-{theme}.svg", 1200, 1000, title, STYLE.format(**colours, motion=""), body)
+    save(f"who-{theme}.svg", 1200, 1044, title, STYLE.format(**colours, motion=""), body + signature(1200, 1044))
 title, body = fits()
 for theme, colours in THEMES.items():
-    save(f"fits-{theme}.svg", 1200, 400, title, STYLE.format(**colours, motion=""), body)
+    save(f"fits-{theme}.svg", 1200, 424, title, STYLE.format(**colours, motion=""), body + signature(1200, 424))
 save("icon.svg", 64, 64, "Says Who", STYLE.format(**POSTER, motion=""), field(64, 64, 14) + mark())
-save("social.svg", 1280, 640, "Every device needs a witness", STYLE.format(**POSTER, motion=""), field(1280, 640, 0) + social())
+save("social.svg", 1280, 640, "Every device needs a witness", STYLE.format(**POSTER, motion=""), field(1280, 640, 0) + social() + signature(1280, 640))
 
 # The buttons of the README: the main one has the colour of the project, the others follow the theme of the page.
 for name, label in (("install", "Install it"), ("break", "Break a bulb"), ("home", "See a whole home")):

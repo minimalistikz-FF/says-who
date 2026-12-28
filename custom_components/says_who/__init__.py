@@ -27,9 +27,10 @@ def _examiner(hass: HomeAssistant) -> Examiner | None:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """The files of the page, the service and the question that the page asks: once for each start."""
+    """The files of the page, the service and what the page asks for: once for each start."""
     await hass.http.async_register_static_paths([StaticPathConfig(FILES, str(Path(__file__).parent / "frontend"), False)])
     websocket_api.async_register_command(hass, page)
+    websocket_api.async_register_command(hass, ignore)
 
     async def run(call: ServiceCall) -> None:
         if examiner := _examiner(hass):
@@ -44,7 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     examiner = entry.runtime_data = Examiner(hass, entry)
     await examiner.start()
     await panel_custom.async_register_panel(
-        hass, PANEL, "says-who-panel", sidebar_title="Says Who", sidebar_icon="mdi:account-voice", module_url=f"{FILES}/says-who.js?v={__version__}", config={"files": FILES}, require_admin=True
+        hass, PANEL, "says-who-panel", sidebar_title="Says Who", sidebar_icon="mdi:account-voice", module_url=f"{FILES}/says-who.js?v={__version__}", config={"files": FILES, "version": __version__}, require_admin=True
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_changed))
@@ -65,8 +66,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Forgets the last diagnosis and takes its warnings away."""
-    await Store(hass, 1, DOMAIN).async_remove()
+    """Forgets everything it knew and takes its warnings away."""
+    for name in (DOMAIN, f"{DOMAIN}.ignored"):
+        await Store(hass, 1, name).async_remove()
     for domain, issue in list(ir.async_get(hass).issues):
         if domain == DOMAIN:
             ir.async_delete_issue(hass, DOMAIN, issue)
@@ -78,10 +80,20 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def page(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     """Everything the page shows."""
     examiner = _examiner(hass)
-    diagnosis = examiner and examiner.diagnosis
+    diagnosis, ignored = (examiner.diagnosis, set(examiner.ignored)) if examiner else (None, ())
 
     def prepare():
-        return {"ui": words.Speaker().w["ui"], "page": words.page(diagnosis) if diagnosis else None}
+        return {"ui": words.Speaker().w["ui"], "page": words.page(diagnosis, ignored) if diagnosis else None}
 
     answer = await hass.async_add_executor_job(prepare)
     connection.send_result(msg["id"], {**answer, "running": bool(examiner and examiner.running), "error": examiner and examiner.error})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "says_who/ignore", vol.Required("keys"): [str], vol.Required("ignore"): bool})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ignore(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """The button "Ignore" of a finding, and its undo."""
+    if examiner := _examiner(hass):
+        await examiner.ignore(msg["keys"], msg["ignore"])
+    connection.send_result(msg["id"])

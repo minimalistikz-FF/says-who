@@ -65,7 +65,7 @@ class Test:
         from engine.house import set_zone
         from fake_house import DAY, FakeHouse
 
-        home = FakeHouse(17, ("light_dies", "eye_dead", "plug_lies"), days=14, rich=True, language="en", meter=True, now=time.time() - 60)
+        home = FakeHouse(17, ("light_dies", "eye_dead", "plug_lies", "fridge_stops"), days=14, rich=True, language="en", meter=True, now=time.time() - 60)
         self.silent, _ = home.new("sensor", None, "Old meter", *home.series[home.meter], cls="power", unit="W", kind="measurement")
         home.restart(home.t1 - 4 * DAY)
         home.take_out(self.silent, home.t1 - 4 * DAY)
@@ -123,7 +123,7 @@ class Test:
             await ws.receive_json()
             out = []
             for i, q in enumerate(questions, 1):
-                await ws.send_json({"id": i, "type": q})
+                await ws.send_json({"id": i, **(q if isinstance(q, dict) else {"type": q})})
                 out.append(await ws.receive_json())
             async with session.get(f"http://127.0.0.1:{self.hass.http.server_port}/says_who_files/says-who.js") as r:
                 out.append((r.status, await r.text()))
@@ -145,7 +145,7 @@ class Test:
         entry = hass.config_entries.async_entries("says_who")[0]
         check("it is running", entry.state.value == "loaded", entry.state)
         check("its page is in the sidebar", "says-who" in hass.data["frontend_panels"], list(hass.data["frontend_panels"]))
-        check("no diagnosis yet, and it says so", hass.states.get("sensor.says_who_broken").state == "unknown", hass.states.get("sensor.says_who_broken"))
+        check("no diagnosis yet, and it says so", hass.states.get("sensor.says_who_not_working").state == "unknown", [s.entity_id for s in hass.states.async_all() if "says_who" in s.entity_id])
         home, expected = await self.move_in(entry)
 
         late, stop = [], asyncio.Event()
@@ -168,26 +168,45 @@ class Test:
         check("Home Assistant did not notice: %.1f s of work, never late by more than %.2f s" % (took, max(late)), max(late) < 0.7, sorted(late)[-3:])
         d = examiner.diagnosis
         check("no check stumbled", not [f for f in d["findings"] if f["state"] == "error"], [f["values"] for f in d["findings"] if f["state"] == "error"])
+        # a minute has passed, and a witness on the edge may have changed its mind
         found, wanted = ({(f["code"], f["state"], *f["about"]) for f in x["findings"]} for x in (d, expected))
         check("it finds what the engine alone finds: %d things, %d of them wrong" % (len(found), len([f for f in found if f[1] in ("fault", "warning")])), found == wanted and found, sorted(found ^ wanted))
-        check("and the same witnesses", d["seen"] == expected["seen"] and abs(d["links"] - expected["links"]) < 3, [(x["seen"], x["links"], x["entities"], x["states"]) for x in (d, expected)])
+        check("and the same witnesses", abs(d["seen"] - expected["seen"]) < 2 and abs(d["links"] - expected["links"]) < 3, [(x["seen"], x["links"], x["entities"], x["states"]) for x in (d, expected)])
         check("who was taken out of the recorder is left alone", d["left_out"] == 1 and not [f for f in d["findings"] if self.silent in f["about"]], (d["left_out"], [f for f in d["findings"] if self.silent in f["about"]]))
         check("the motion sensor that went blind is among them", ("blind", "warning", *[v["entity"] for v in home.truth if v["code"] == "eye_dead"]) in found, sorted(found))
-        faults, warnings = (sum(f["state"] == s for f in d["findings"]) for s in ("fault", "warning"))
-        check("the sensors say the same", [hass.states.get("sensor.says_who_" + k).state for k in ("broken", "to_check", "with_a_witness")] == [str(faults), str(warnings), str(d["seen"])], [s.state for s in hass.states.async_all() if "says_who" in s.entity_id])
+        def numbers():
+            return [hass.states.get("sensor.says_who_" + k).state for k in ("not_working", "worth_a_look", "confirmed")]
+
+        def repairs():
+            return [i for (domain, _), i in ir.async_get(hass).issues.items() if domain == "says_who"]
+        broken, odd = (sum(q["state"] == s for q in d["issues"]) for s in ("fault", "warning"))
+        check("the sensors say the same: %d not working, %d worth a look" % (broken, odd), broken and odd and numbers() == [str(broken), str(odd), str(d["seen"])], numbers())
         sent = []
         hass.services.async_register("notify", "notify", lambda call: sent.append(call.data))
         for state, names in (("unavailable", []), ("0", []), ("1", ["Freezer"]), ("0", [])):  # a restart, a fault, and its solution: one message
-            hass.states.async_set("sensor.says_who_broken", state, {"devices": names})
+            hass.states.async_set("sensor.says_who_not_working", state, {"devices": names})
             await hass.async_block_till_done()
         check("the automation of the guide sends one message", [q["message"] for q in sent] == ["Freezer"], sent)
-        issues = [i for (domain, _), i in ir.async_get(hass).issues.items() if domain == "says_who"]
-        check("each finding is among the repairs, in words", len(issues) == faults + warnings and all(all(i.translation_placeholders.values()) and "{" not in "".join(i.translation_placeholders.values()) for i in issues), (len(issues), faults + warnings))
-        page, other, script = await self.ask(await self.token("system-admin"), "says_who/page", "says_who/nothing")
+        hass.bus.async_fire("says_who_updated")  # the sensor says its own number again
+        await hass.async_block_till_done()
+        faults = sum(f["state"] == "fault" for f in d["findings"])
+        check("only what does not work is among the repairs, in words", len(repairs()) == faults and all(all(i.translation_placeholders.values()) and "{" not in "".join(i.translation_placeholders.values()) for i in repairs()), (len(repairs()), faults))
+        admin = await self.token("system-admin")
+        page, other, script = await self.ask(admin, "says_who/page", "says_who/nothing")
         check("the page gets its data", page["success"] and page["result"]["page"]["known"] == d["known"] and not page["result"]["running"], str(page)[:300])
         check("the page gets its script", script[0] == 200 and "says-who-panel" in script[1], script[0])
-        refused, _, _ = await self.ask(await self.token("system-users"), "says_who/page", "says_who/nothing")
-        check("only administrators see it", not refused["success"], str(refused)[:200])
+        first = page["result"]["page"]["issues"][0]
+        _, page, _ = await self.ask(admin, {"type": "says_who/ignore", "keys": first["keys"], "ignore": True}, "says_who/page")
+        await hass.async_block_till_done()
+        listed = page["result"]["page"]["issues"]
+        check("what is ignored goes to the end, and away from the numbers and the repairs", first["state"] == "fault" and listed[-1]["ignored"] and listed[-1]["title"] == first["title"] and numbers()[0] == str(broken - 1) and len(repairs()) < faults, (first["title"], [(q["title"], q["ignored"]) for q in listed], numbers(), len(repairs())))
+        await hass.services.async_call("says_who", "run", blocking=True)
+        check("and is still ignored the day after", set(first["keys"]) <= set(examiner.ignored) and numbers()[0] == str(broken - 1), (examiner.ignored, numbers()))
+        await self.ask(admin, {"type": "says_who/ignore", "keys": first["keys"], "ignore": False})
+        await hass.async_block_till_done()
+        check("or comes back on request", not examiner.ignored and numbers()[0] == str(broken) and len(repairs()) == faults, (examiner.ignored, numbers()))
+        refused, also, _ = await self.ask(await self.token("system-users"), "says_who/page", {"type": "says_who/ignore", "keys": first["keys"], "ignore": True})
+        check("only administrators see it", not refused["success"] and not also["success"] and not examiner.ignored, str(refused)[:200])
         from custom_components.says_who.diagnostics import async_get_config_entry_diagnostics
 
         report = json.dumps(await async_get_config_entry_diagnostics(hass, entry))
@@ -201,7 +220,7 @@ class Test:
             return
         await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
-        check("removed: no page, no diagnosis, no sensors", "says-who" not in hass.data["frontend_panels"] and not Path(hass.config.path(".storage/says_who")).exists() and not [s for s in hass.states.async_all("sensor") if "says_who" in s.entity_id])
+        check("removed: no page, no diagnosis, no sensors", "says-who" not in hass.data["frontend_panels"] and not [name for name in ("says_who", "says_who.ignored") if Path(hass.config.path(".storage", name)).exists()] and not [s for s in hass.states.async_all("sensor") if "says_who" in s.entity_id])
 
 
 def main():

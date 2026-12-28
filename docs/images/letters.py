@@ -1,6 +1,7 @@
-"""The letters of this repository, drawn with the same round pen as its pictures.
+"""The letters of minimalistikz, drawn from scratch for this repository with the same round pen as its pictures.
 
-draw.py uses them as they are. The page (docs/index.html) uses them as a font; to write that file again (it needs fonttools):
+draw.py uses them as they are. As a font there are two: a thick pen for the pages of the repository (docs/index.html), a thin one for the page in Home
+Assistant. To write both files again (it needs fonttools):
 
     python docs/images/letters.py
 """
@@ -115,7 +116,7 @@ def letters(what, x, y, height, anchor="start", colour=None):
     return f'<g transform="translate({left:.1f} {y - PEN / 2 * size:.1f}) scale({size:.4f} {-size:.4f})" {look} stroke-width="{PEN}" stroke-linecap="round" stroke-linejoin="round">{"".join(out)}</g>'
 
 
-def runs(path):
+def runs(path, steps=12):
     """The path as smooth runs of points, cut at every corner."""
     from fontTools.pens.recordingPen import RecordingPen
     from fontTools.svgLib.path import parse_path
@@ -142,7 +143,7 @@ def runs(path):
             here = args[0]
         elif name in ("curveTo", "qCurveTo"):
             p = [here, *args]
-            n, steps = len(p) - 1, 12
+            n = len(p) - 1
             weights = {2: (1, 2, 1), 3: (1, 3, 3, 1)}[n]
             add([here] + [tuple(sum(w * (1 - t) ** (n - k) * t**k * q[i] for k, (w, q) in enumerate(zip(weights, p))) for i in (0, 1)) for t in (s / steps for s in range(1, steps))] + [args[-1]])
             here = args[-1]
@@ -151,7 +152,7 @@ def runs(path):
     return out
 
 
-def outline(points, r):
+def outline(points, r, caps=10):
     """The trace of a round pen along the points, clockwise."""
     ends = [atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(points, points[1:])]
     angles = [ends[0]]
@@ -160,19 +161,22 @@ def outline(points, r):
     angles.append(ends[-1])
     side = [(x - r * sin(a), y + r * cos(a)) for (x, y), a in zip(points, angles)]
     back = [(x + r * sin(a), y - r * cos(a)) for (x, y), a in zip(points, angles)]
-    cap = lambda p, a: [(p[0] + r * cos(a + pi / 2 - pi * i / 10), p[1] + r * sin(a + pi / 2 - pi * i / 10)) for i in range(1, 10)]
+    cap = lambda p, a: [(p[0] + r * cos(a + pi / 2 - pi * i / caps), p[1] + r * sin(a + pi / 2 - pi * i / caps)) for i in range(1, caps)]
     return side + cap(points[-1], angles[-1]) + back[::-1] + cap(points[0], angles[0] + pi)
 
 
-def font(target):
+def font(target, thick=PEN, near=1.0, steps=12, style="Regular"):
+    """`thick`: the pen. `near`: how much closer the letters stand, because a thin pen leaves more white."""
     from fontTools.fontBuilder import FontBuilder
     from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+    gap = {k: round(v * near) for k, v in GAPS.items()}
 
     drawn, widths, codes = {".notdef": TTGlyphPen(None).glyph(), "space": TTGlyphPen(None).glyph()}, {".notdef": (400, 0), "space": (SPACE, 0)}, {32: "space", 160: "space"}
     for c, (path, width, (before, after)) in GLYPHS.items():
         pen, name = TTGlyphPen(None), f"uni{ord(c):04X}"
-        for run in runs(path):
-            shape = [(round(x + GAPS[before]), round(y + PEN / 2)) for x, y in outline(run, PEN / 2)]
+        for run in runs(path, steps):
+            shape = [(round(x + gap[before]), round(y + PEN / 2)) for x, y in outline(run, thick / 2)]
             shape = [p for i, p in enumerate(shape) if hypot(p[0] - shape[i - 1][0], p[1] - shape[i - 1][1]) > 1.5]
             pen.moveTo(shape[0])
             for p in shape[1:]:
@@ -180,7 +184,7 @@ def font(target):
             pen.closePath()
         glyph = pen.glyph()
         glyph.flags[0] |= 0x40  # the strokes overlap on purpose
-        drawn[name], widths[name], codes[ord(c)] = glyph, (GAPS[before] + width + GAPS[after], 0), name
+        drawn[name], widths[name], codes[ord(c)] = glyph, (gap[before] + width + gap[after], 0), name
     codes[0x2019] = "uni0027"
     build = FontBuilder(1000, isTTF=True)
     build.setupGlyphOrder(list(drawn))
@@ -188,7 +192,7 @@ def font(target):
     build.setupGlyf(drawn)
     build.setupHorizontalMetrics({name: (width, drawn[name].xMin if hasattr(drawn[name], "xMin") else 0) for name, (width, _) in widths.items()})
     build.setupHorizontalHeader(ascent=860, descent=-240)
-    build.setupNameTable({"familyName": "Round Pen", "styleName": "Regular"})
+    build.setupNameTable({"familyName": "Minimalistikz", "styleName": style, "designer": "minimalistikz", "copyright": "2026 Federico Zornetta (minimalistikz), MIT license"})
     build.setupOS2(sTypoAscender=860, sTypoDescender=-240, sTypoLineGap=0, usWinAscent=860, usWinDescent=240, sxHeight=508, sCapHeight=748)
     build.setupPost(keepGlyphNames=False)
     build.font.flavor = "woff"
@@ -199,3 +203,4 @@ def font(target):
 
 if __name__ == "__main__":
     font(Path(__file__).with_name("letters.woff"))
+    font(Path(__file__).parents[2] / "custom_components/says_who/frontend/letters.woff", 48, 0.84, 24, "Light")

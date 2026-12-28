@@ -36,7 +36,7 @@
 <link rel="icon" type="image/svg+xml" href="images/icon.svg">
 <link rel="preload" as="font" type="font/woff" href="images/letters.woff" crossorigin>
 <style>
-@font-face{font-family:"Round Pen";src:url(images/letters.woff) format("woff");font-display:swap}
+@font-face{font-family:"Minimalistikz";src:url(images/letters.woff) format("woff");font-display:swap}
 
 /* The room is lit by the lamp of the page: the script turns .night on and off with it. */
 :root{--room:#4fd6a8;--text:#000;--amber:#ffb31a;--red:#d92d20;--shade:#e4ddcb;--pen:2.5px;--wide:clamp(1240px,76vw,1480px);--edge:clamp(18px,5vw,56px);color-scheme:light}
@@ -45,7 +45,7 @@
 
 *{box-sizing:border-box}
 body{margin:0;overflow-x:clip;background:var(--room);color:var(--text);font:400 clamp(17px,.4vw + 14.5px,20px)/1.55 "Avenir Next",Avenir,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
-h1,h2,h3,.pill,.say,.line,.word,.big,svg text{font-family:"Round Pen","Avenir Next",Avenir,"Segoe UI",Roboto,Arial,sans-serif;font-weight:400}
+h1,h2,h3,.pill,.say,.line,.word,.big,svg text{font-family:"Minimalistikz","Avenir Next",Avenir,"Segoe UI",Roboto,Arial,sans-serif;font-weight:400}
 h1,h2,h3{margin:0;line-height:1.04;text-wrap:balance}
 h1{font-size:clamp(45px,12.9vw,76px)}
 h2{font-size:clamp(34px,5vw,64px)}
@@ -119,7 +119,7 @@ input[type=range]{width:min(100%,460px);height:44px;margin:6px 0 0;accent-color:
 .pair .line{margin-top:6px}
 .pair figure{flex:none;display:grid;justify-items:center;gap:7px;width:84px;margin:0;font-size:15px;line-height:1.2;text-align:center}
 .disc.fault{background:var(--red)}.disc.fault svg{stroke:#fff}.disc.fault circle{fill:#fff}.disc.warn{background:var(--amber)}
-.disc.nobody{border-style:dashed;border-color:var(--text);background:none;color:var(--text);font:400 30px/1 "Round Pen",sans-serif}
+.disc.nobody{border-style:dashed;border-color:var(--text);background:none;color:var(--text);font:400 30px/1 "Minimalistikz",sans-serif}
 .line.nobody{border-style:dashed;border-color:var(--text);background:none;color:var(--text)}.line.nobody::before,.line.nobody::after{display:none}
 
 .checks{display:grid;gap:44px 60px;margin:3em 0 0;padding:0;list-style:none}
@@ -190,7 +190,7 @@ footer p+p{margin-top:.7em}
           <path class="needle" d="M495 322V267" fill="none" stroke="#d92d20" stroke-width="6" stroke-linecap="round"/><circle class="solid" cx="495" cy="322" r="8"/>
           <rect class="shade" x="433" y="350" width="124" height="56" rx="10"/><text class="on" id="watts" x="495" y="388" font-size="32" text-anchor="middle">226 W</text>
         </g>
-        <g font-size="20"><text x="0" y="506">It says</text><text x="0" y="592">The meter sees</text></g>
+        <g font-size="20"><text x="0" y="506">It says</text><text x="0" y="592">The meter sees</text><text x="640" y="664" text-anchor="end" opacity=".75">minimalistikz</text></g>
         <path class="odd" id="odd"/><path class="free" id="says"/><path class="free" id="sees"/>
       </svg>
       <span class="line l lampsays" id="lampsays">I'm on.</span>
@@ -311,7 +311,7 @@ footer p+p{margin-top:.7em}
 <section>
   <h2>See a whole home</h2>
   <p>An invented one, with 49 devices and six hidden faults. The page is the same that you get in your sidebar.</p>
-  <a class="shot" href="demo.html"><picture><source media="(prefers-color-scheme: dark)" srcset="images/page-dark.png"><img src="images/page-light.png" width="1280" height="990" loading="lazy" alt="49 devices, 42 have a witness. Living room light says it works, main meter disagrees."></picture></a>
+  <a class="shot" href="demo.html"><picture><source media="(prefers-color-scheme: dark)" srcset="images/page-dark.png"><img src="images/page-light.png" width="1180" height="880" loading="lazy" alt="2 devices are not working, 4 more things are worth a look. Beside them, the last 7 days of the home: a line for each device, and a mark for everything it did, in green if another device noticed."></picture></a>
   <div class="pills"><a class="pill full" href="demo.html">Open the report</a></div>
 </section>
 

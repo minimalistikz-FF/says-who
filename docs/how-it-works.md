@@ -21,7 +21,7 @@ This page explains how the other one is found, how it is asked, and when its ans
 
 A **fact** is anything that begins and ends in a home:
 
-| | |
+| Facts come from | For example |
 | --- | --- |
 | commands | lights, switches, covers, thermostats, fans, valves, sirens, humidifiers, water heaters, locks, robots, players |
 | programmes | the text sensors of a machine: *washing*, *rinsing*, *drying*. Each word is a fact of its own |
@@ -30,7 +30,7 @@ A **fact** is anything that begins and ends in a home:
 
 A **witness** is a different instrument, that should notice the fact:
 
-| | |
+| Witness | What it notices |
 | --- | --- |
 | a power sensor | feels everything that uses current: the meter of the whole home feels all of it, a plug only what is plugged into it |
 | a light sensor | sees the lamps and the blinds of its room |
@@ -58,7 +58,7 @@ Real data are dirty, so an event counts only if it is a fair question:
 - If a motion sensor **switches the lamp on by itself**, through an automation, it cannot be the witness of that lamp.
 - Steps are medians of three readings before and three after, so one wild reading changes nothing.
 - The loads that already have their own plug are subtracted from the main meter. In the silence that remains, smaller things can be heard.
-- **Devices that always move together** (a scene, a group) are judged together. A light sensor that sees two lamps going on at the same time cannot tell which of them it saw, and the page says so: *Move alone a few times, and I will know which of you it is.*
+- **Devices that always move together** (a scene, a group) are judged together. A light sensor that sees two lamps going on at the same time cannot tell which of them it saw, and the page says so: *Use it alone a few times, and this will count.*
 
 ## Compared with chance
 
@@ -71,7 +71,7 @@ So every witness is asked twice: at the moments of the fact, and at **moments ta
 
 This gives two numbers, and you find them everywhere on the page:
 
-> *I feel 41 W, **97** times out of 100. By chance it would be **4**.*
+> *Feels 41 W when it works, **97** times out of 100. By chance it would be **4**.*
 
 The answers are compared with a rank test (Mann-Whitney), or with a test of proportions where the answer is only yes or no. For the people there is one more rule: what they do within two hours counts as one thing, because ten lamps switched on in the same evening prove little more than one.
 
@@ -85,7 +85,7 @@ A home with 50 devices has hundreds of pairs device-instrument. If you try 500 p
 
 The correction of Benjamini and Hochberg solves this. It is set so that about one link in a thousand can be there by chance. And a link must also be useful: the witness has to say yes at least 15 times out of 100 more often than by chance. In an invented home, out of 200 pairs about 40 survive.
 
-How do we know that they are true? We join ten invented homes into one, like the flats of a building, and we look for links between devices of different flats. No such link can be true. There were 7 out of 1,497, and none of them raised an alarm: [the whole test](tested.md#ten-homes-in-one).
+How do we know that they are true? We join ten invented homes into one, like the flats of a building, and we look for links between devices of different flats. No such link can be true. There were 4 out of 1,425, and none of them raised an alarm: [the whole test](tested.md#ten-homes-in-one).
 
 ## When is it broken?
 
@@ -103,7 +103,7 @@ and the evidence for a break between the first n₁ tries and the last n₂ is
 evidence = L(h₁, n₁) + L(h₂, n₂) − L(h₁ + h₂, n₁ + n₂)
 ```
 
-It says *broken* only when the evidence is greater than
+It says that something broke only when the evidence is greater than
 
 ```
 ln(1000) + ln(n₁ + n₂)
@@ -111,20 +111,24 @@ ln(1000) + ln(n₁ + n₂)
 
 A break must be **a thousand times more likely** than no break, and then there is a price to pay for having looked at every possible day. When the witness only watches the people, it must be a hundred thousand times: habits change by themselves.
 
-**An example that you can check with a calculator.** A lamp was noticed in 94 of its first 100 tries, then it breaks. After 4 tries without a trace the evidence is 10.2, and 11.6 are needed: silence. After the fifth it is 12.5: *broken, since that day*.
+**An example that you can check with a calculator.** A lamp was noticed in 94 of its first 100 tries, then it breaks. After 4 tries without a trace the evidence is 10.2, and 11.6 are needed: silence. After the fifth it is 12.5: *not working, since that day*.
 
 At least six tries before and three after are needed, always.
 
 ## Who is to blame?
 
-The witness says no. Is the device dead, or the witness? Four questions decide:
+The witness says no. Is the device dead, or the witness? Six questions decide:
 
 1. **Could the witness hear it today?** A new noisy load can make a meter deaf to a lamp of 8 W. The engine takes the noise that came after, adds the trace that the device used to leave, and counts how often it would still be noticed. If the answers could be those of a device that works, nobody is blamed.
-2. **Does it still leave a trace, only smaller?** Then it is not broken, it is *weaker*: a bulb of a chandelier has gone out. It becomes a small note, not an alarm. And if you began to dim that lamp, Home Assistant knows it, and the engine keeps quiet.
+2. **Does it still leave a trace, only smaller?** Then it is not broken, it is *weaker*: a bulb of a chandelier has gone out. It is only *good to know*. And if you began to dim that lamp, Home Assistant knows it, and the engine keeps quiet.
 3. **Does it leave the whole trace, but only at times?** Then it *works only now and then*: a loose contact, a relay that sticks, commands that get lost.
-4. **Who lost the most?** If the meter still feels everything else, the lamp is dead. If it feels nothing any more, the meter is.
+4. **Did several devices lose the same witness within two days?** They have not all died in one evening: something changed at the witness, and there is one line about it.
+5. **Do both of them go on as always with everybody else?** Then nothing is broken. Only this pair no longer matches, for example because one of the two was moved, and nobody is blamed.
+6. **Who lost the most?** If the meter still feels everything else, the lamp is dead. If it feels nothing any more, the meter is.
 
-If two are equally suspect, the page says that one of them has stopped working, and that the data cannot say which one.
+If two are equally suspect, the page says that they no longer match, and that the data cannot say which one has changed.
+
+Then comes the last question: **can somebody have wanted it?** A plug that no longer draws current may have nothing plugged into it. A camera may have been told to look away. So the engine says *not working* only when the data prove it and nobody can have wanted it. The rest is *worth a look*, and it is you who knows. [What the three words promise](checks.md)
 
 ## If it broke today, when would you know?
 
@@ -174,9 +178,9 @@ It puts them into the same formula, with the habits of your home. If you would k
 
 It reads the states that the recorder has saved in the last 30 days, when Home Assistant started, the names of devices and areas, and which sensors you chose in the Energy dashboard. The database is opened read-only.
 
-The starts matter because at each of them Home Assistant writes every state again. Who has written nothing since then was taken out of the recorder, or removed: it is not broken, and it is left alone.
+The starts matter because at each of them Home Assistant writes every state again. Who has written nothing since then was taken out of the recorder, or removed: it is not broken, and it is left alone. And a sensor whose last value was only written again has said nothing new: its silence began before.
 
-It **never reads**: people, phones and trackers, zones, cameras and pictures, calendars, to-do lists, notifications, text fields, conversations. They are left out by the query itself, before the engine sees anything.
+It **never reads**: people, phones and trackers, zones, pictures, calendars, to-do lists, notifications, text fields, conversations, and the sensors of integrations that follow a phone from room to room. They are left out by the query itself, before the engine sees anything. Of a camera it reads only the sensors: motion, faults, connection. A sensor that you made yourself, a template for example, is read like all the others.
 
 It does not use the network. Nothing leaves your home, there is no account, no cloud and no statistics on who uses it. What you attach to a problem report (the diagnostics) has numbers and codes, no names.
 
@@ -188,15 +192,16 @@ It works with SQLite, MariaDB and PostgreSQL, whatever the recorder uses.
 
 ## The map of the code
 
-About 2,100 lines of Python, with numpy as the only dependency.
+About 2,900 lines of Python, with numpy as the only dependency.
 
-| | |
+| File | What it holds |
 | --- | --- |
 | [engine/export.py](../custom_components/says_who/engine/export.py) | what is read from the database, and what never is |
 | [engine/house.py](../custom_components/says_who/engine/house.py) | the home in memory: who is who, what each entity said, when Home Assistant restarted |
 | [engine/links.py](../custom_components/says_who/engine/links.py) | facts, witnesses, chance, links, days to notice: the heart of it |
 | [engine/checks.py](../custom_components/says_who/engine/checks.py) | the [26 checks](checks.md), one function each |
 | [engine/diagnose.py](../custom_components/says_who/engine/diagnose.py) | runs the checks and gives each device its card, then the advice |
+| [engine/life.py](../custom_components/says_who/engine/life.py) | the last seven days: the marks of every device, and the lines to those that noticed |
 | [engine/stats.py](../custom_components/says_who/engine/stats.py) | the statistics, in a hundred lines |
 | [engine/words.json](../custom_components/says_who/engine/words.json) | every sentence of the page, ready to be translated |
 | [frontend/says-who.js](../custom_components/says_who/frontend/says-who.js) | the page |

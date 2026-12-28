@@ -3,6 +3,7 @@
     python test/trial.py                                everything, about five minutes
     python test/trial.py healthy --homes 100            only one part: healthy, faulty, promise or strangers, with so many homes
     python test/trial.py --from 500000                  other homes: the thresholds must hold in homes nobody has looked at
+    python test/trial.py healthy --days 10              the history that Home Assistant keeps if you never touched it (healthy and faulty only)
 """
 import argparse
 import json
@@ -11,6 +12,7 @@ import sys
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 for v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -32,10 +34,10 @@ ANSWERS = {"light_dies": {"broken_link"}, "light_dead": {"never_seen"}, "light_s
 NEED_A_WITNESS = {"light_dies", "light_dead", "light_sometimes", "cover_dies", "cover_dead", "pump_dies", "eye_dies"}
 
 
-def home(job):
+def home(job, days=None):
     """One home: what was hidden, what was found, what was made up."""
     seed, faults, news = job
-    f = FakeHouse(seed, faults, meter=True if set(faults) & {"line_weak", "machine_trips", "plug_lies", "cover_dead", "estimate_lies"} else None, news=news)
+    f = FakeHouse(seed, faults, days, meter=True if set(faults) & {"line_weak", "machine_trips", "plug_lies", "cover_dead", "estimate_lies"} else None, news=news)
     h, t = f.house(), time.time()
     x = checks.Case(h)
     d = diagnose.diagnose(h, case=x)
@@ -142,8 +144,8 @@ def links_line(r):
     print("  watts of the %d devices felt by the meter: median %.2f of the real ones, %.0f%% within 20%%, %.0f%% off by more than twice" % (len(w), np.median(w), 100 * np.mean(np.abs(w - 1) < 0.2), 100 * np.mean((w > 2) | (w < 0.5))))
 
 
-def healthy(n, first):
-    r = spread(home, [(first + i, (), ((), ("new_load",), ("smaller_bulb",), ("dimmed",), ("one_boiler",))[i % 5]) for i in range(n)])
+def healthy(n, first, days=None):
+    r = spread(partial(home, days=days), [(first + i, (), ((), ("new_load",), ("smaller_bulb",), ("dimmed",), ("one_boiler",))[i % 5]) for i in range(n)])
     fake = [f for q in r for f in q["invented"]]
     met = [q for q in r if q["meter"]]
     print("HEALTHY HOMES: %d, %d devices each (median), %.1f s for a diagnosis. In a fifth of them a noisy load arrives, in a fifth a lamp gets a smaller bulb, in a fifth they begin to dim one, a fifth has four thermostats and one boiler" % (n, np.median([q["devices"] for q in r]), np.median([q["seconds"] for q in r])))
@@ -157,8 +159,8 @@ def healthy(n, first):
     return r
 
 
-def faulty(n, first):
-    r = spread(home, [(first + 10000 + i, (FAULTS[i % len(FAULTS)],), ()) for i in range(n)])
+def faulty(n, first, days=None):
+    r = spread(partial(home, days=days), [(first + 10000 + i, (FAULTS[i % len(FAULTS)],), ()) for i in range(n)])
     per = defaultdict(list)
     for q in r:
         for v in q["faults"]:
@@ -208,11 +210,12 @@ if __name__ == "__main__":
     p.add_argument("part", nargs="?", choices=parts)
     p.add_argument("--homes", type=int, default=130)
     p.add_argument("--from", type=int, default=100000, dest="first", metavar="NUMBER")
+    p.add_argument("--days", type=int, help="days of history of each home, instead of 14 to 28")
     p.add_argument("--json")
     a = p.parse_args()
     for name, part in parts.items():
         if a.part in (None, name):
-            out[name] = part(a.homes, a.first)
+            out[name] = part(a.homes, a.first, *([a.days] if name in ("healthy", "faulty") else []))
     bad = [e for part in ("healthy", "faulty", "strangers") for q in out.get(part, []) for e in q["errors"]]
     print("checks that crashed: %d" % len(bad), Counter(e.strip().splitlines()[-1] for e in bad).most_common(3), "| %.0f s" % (time.time() - t))
     if a.json:

@@ -3,7 +3,8 @@
     python export.py /config > home.says                                                      on the computer of Home Assistant
     ssh server 'docker exec -i homeassistant python3 - /config' < export.py > home.says       from another one
 
-The database is opened read-only. People, phones, positions, cameras, calendars and messages are never read (NEVER, NEVER_FROM).
+The database is opened read-only. People, phones, positions, pictures, calendars and notifications are never read (NEVER), and neither is what integrations that
+follow people or phones write in ordinary sensors (NEVER_FROM).
 
 The file: a first line of JSON with entities, devices, areas, time zone, the settings of the Energy dashboard and when Home Assistant started, then one
 line for each state, "index;time;state". Lights, covers and thermostats carry the attributes that are needed: "opening~35", "heat~heating~21.5". When a sensor
@@ -19,7 +20,7 @@ from datetime import datetime, timezone
 
 NEVER = {"person", "device_tracker", "zone", "conversation", "image", "tts", "stt", "todo", "scene", "script", "button", "event", "update", "camera", "notify", "calendar",
          "text", "input_text", "sun", "time", "date", "datetime", "input_datetime", "ai_task", "assist_satellite", "wake_word", "geo_location"}
-NEVER_FROM = {"mobile_app", "ibeacon", "private_ble_device", "life360", "icloud", "says_who"}
+NEVER_FROM = {"mobile_app", "ibeacon", "private_ble_device", "life360", "icloud", "icloud3", "bermuda", "mqtt_room", "traccar_server", "googlefindmy", "places", "proximity", "says_who"}
 ATTRIBUTES = {"cover": ("current_position",), "climate": ("hvac_action", "current_temperature"), "light": ("brightness",)}
 
 

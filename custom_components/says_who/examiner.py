@@ -7,6 +7,7 @@ import logging
 import os
 from pathlib import Path
 import sys
+import time
 
 from homeassistant.components.recorder import get_instance
 from homeassistant.config_entries import ConfigEntry
@@ -19,10 +20,12 @@ from homeassistant.util import dt as dt_util, slugify
 
 from .const import DAYS, DEFAULTS, DOMAIN, REPAIRS, TIME, UPDATED
 from .engine import words
+from .engine.diagnose import FORMAT
 
 LOG = logging.getLogger(__name__)
 LIMIT = 1800  # seconds: a small computer with a long history takes a few minutes
 FIRST = 120  # seconds after the start, the very first time
+FORGET = 7 * 86400  # seconds: what was ignored, solved, and comes back after a week is news
 
 
 class Examiner:
@@ -30,15 +33,18 @@ class Examiner:
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass, self.settings = hass, {**DEFAULTS, **entry.options}
-        self.store = Store(hass, 1, DOMAIN)
+        self.store, self.aside = Store(hass, 1, DOMAIN), Store(hass, 1, f"{DOMAIN}.ignored")
         self.diagnosis: dict | None = None
+        self.ignored: dict[str, float] = {}  # the keys of the findings that somebody does not want to hear about, and when each was last found
         self.running, self.error = False, None
         self._process: asyncio.subprocess.Process | None = None
         self._undo: list[CALLBACK_TYPE] = []
 
     async def start(self) -> None:
         """The last diagnosis comes back; if there is none, the first one starts by itself."""
-        self.diagnosis = await self.store.async_load()
+        saved = await self.store.async_load()
+        self.diagnosis = saved if saved and saved.get("format") == FORMAT else None  # an older version answered in another way: ask again
+        self.ignored = await self.aside.async_load() or {}
         at = dt_util.parse_time(self.settings[TIME]) or dt_util.parse_time(DEFAULTS[TIME])
         self._undo.append(async_track_time_change(self.hass, self._night, hour=at.hour, minute=at.minute, second=at.second))
         if self.diagnosis is None:
@@ -101,6 +107,8 @@ class Examiner:
                 if finding["state"] == "error":
                     LOG.warning("The check %s did not work in this home, the others did. Please report it: %s", finding["code"], finding["values"]["error"])
             await self.store.async_save(self.diagnosis)
+            now, here = time.time(), {finding.get("key") for finding in self.diagnosis["findings"]}
+            await self._put_aside({k: now if k in here else t for k, t in self.ignored.items() if k in here or now - t < FORGET})
             await self._tell()
         except Exception as error:  # noqa: BLE001 - whatever happens, the home goes on
             if self._process and self._process.returncode is None:
@@ -110,6 +118,18 @@ class Examiner:
         finally:
             self.running, self._process = False, None
             self.hass.bus.async_fire(UPDATED)
+
+    async def ignore(self, keys: list[str], yes: bool) -> None:
+        """Somebody does not want to hear about these findings any more, or changed their mind. A worse one has another key, and is heard."""
+        await self._put_aside({**self.ignored, **dict.fromkeys(keys, time.time())} if yes else {k: t for k, t in self.ignored.items() if k not in keys})
+        if self.diagnosis:
+            await self._tell()
+        self.hass.bus.async_fire(UPDATED)
+
+    async def _put_aside(self, ignored: dict[str, float]) -> None:
+        if ignored != self.ignored:
+            self.ignored = ignored
+            await self.aside.async_save(ignored)
 
     def _energy(self) -> dict:
         try:
@@ -122,17 +142,17 @@ class Examiner:
         return {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p), "PYTHONIOENCODING": "utf-8"}  # numpy may live among the packages of Home Assistant
 
     async def _tell(self) -> None:
-        """What is broken, or worth a look, goes among the repairs. What is solved goes away by itself."""
-        found = [f for f in self.diagnosis["findings"] if f["state"] in ("fault", "warning")] if self.settings[REPAIRS] else []
+        """What does not work goes among the repairs. What is solved, or ignored, goes away by itself. What is only worth a look stays in the page."""
+        found = [f for q in words.issues(self.diagnosis, self.ignored) if not q["ignored"] for f in q["findings"] if f["state"] == "fault"] if self.settings[REPAIRS] else []
         said = await self.hass.async_add_executor_job(lambda: [(f, words.Speaker(self.diagnosis.get("zone")).finding(f)) for f in found])
         now = {}
         for finding, text in said:
-            now[f"{finding['code']}_{slugify(finding['about'][0])}"] = finding["state"], text
+            now[f"{finding['code']}_{slugify(finding['about'][0])}"] = text
         for domain, issue in list(ir.async_get(self.hass).issues):
             if domain == DOMAIN and issue not in now:
                 ir.async_delete_issue(self.hass, DOMAIN, issue)
-        for issue, (state, text) in now.items():
+        for issue, text in now.items():
             ir.async_create_issue(
-                self.hass, DOMAIN, issue, is_fixable=False, severity=ir.IssueSeverity.ERROR if state == "fault" else ir.IssueSeverity.WARNING, translation_key="finding",
+                self.hass, DOMAIN, issue, is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key="finding",
                 translation_placeholders={"title": text["title"], "text": text["text"], "advice": text["do"]},
             )

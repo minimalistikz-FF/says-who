@@ -3,8 +3,8 @@
     "step": {
       "user": {
         "title": "Says Who",
-        "description": "Every night it reads what Home Assistant recorded and finds out who can tell that each device really works. It only reads, and nothing leaves your home. The first answer comes in a few minutes, in the sidebar.",
-        "data": { "days": "History to read", "time": "Every night at", "repairs": "Show what it finds among the repairs" },
+        "description": "Every night it checks that your devices really did what they say, by finding another device that noticed. It only reads the history of Home Assistant, and nothing leaves your home. The first answer comes in a few minutes, in the sidebar.",
+        "data": { "days": "History to read", "time": "Every night at", "repairs": "Show what does not work among the repairs" },
         "data_description": { "days": "It cannot go back further than your recorder does: 10 days, unless you changed purge_keep_days." }
       }
     }
@@ -13,24 +13,24 @@
     "step": {
       "init": {
         "title": "Says Who",
-        "data": { "days": "History to read", "time": "Every night at", "repairs": "Show what it finds among the repairs" },
+        "data": { "days": "History to read", "time": "Every night at", "repairs": "Show what does not work among the repairs" },
         "data_description": { "days": "It cannot go back further than your recorder does: 10 days, unless you changed purge_keep_days." }
       }
     }
   },
   "entity": {
-    "button": { "run": { "name": "Ask now" } },
+    "button": { "run": { "name": "Check now" } },
     "sensor": {
-      "broken": { "name": "Broken" },
-      "to_check": { "name": "To check" },
-      "witnessed": { "name": "With a witness" },
-      "last_diagnosis": { "name": "Last diagnosis" }
+      "broken": { "name": "Not working" },
+      "to_check": { "name": "Worth a look" },
+      "witnessed": { "name": "Confirmed" },
+      "last_diagnosis": { "name": "Last check" }
     }
   },
   "issues": {
     "finding": { "title": "{title}", "description": "{text}\n\n**What to do:** {advice}\n\nThe evidence is in the Says Who page, in the sidebar." }
   },
   "services": {
-    "run": { "name": "Ask now", "description": "Asks every device again, without waiting for the night." }
+    "run": { "name": "Check now", "description": "Checks every device again, without waiting for the night." }
   }
 }

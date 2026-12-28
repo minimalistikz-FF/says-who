@@ -2,6 +2,7 @@
 
 - [Install](#install)
 - [The first day](#the-first-day)
+- [Read the page](#read-the-page)
 - [Settings](#settings)
 - [Keep more history](#keep-more-history)
 - [Get more witnesses](#get-more-witnesses)
@@ -27,31 +28,50 @@ You need Home Assistant 2024.10 or newer, with its recorder on (it is, unless yo
 
 The first diagnosis starts by itself two minutes after you add the integration. After that there is one every night. The page is called **Says Who**, in the sidebar, and only administrators see it.
 
-Expect three kinds of surprises:
+You have nothing to set up and nothing to learn. Read the first line of the page: it says whether something is not working. If there is a list under it, start from the top. Expect three kinds of surprises:
 
 1. **Something that has been broken for weeks.** Go and look.
 2. **Something wrong in Home Assistant, not in the home:** a lamp in the wrong room, a plug that needs calibration, a device that you threw away a year ago.
-3. **Many devices that nobody can vouch for.** It is normal, most homes are like that. Look at *What one more sensor would change*, and at [how to get more witnesses](#get-more-witnesses).
+3. **Many devices that nothing can confirm.** It is normal, most homes are like that. Look at *One more sensor*, and at [how to get more witnesses](#get-more-witnesses).
+
+## Read the page
+
+| On the page | What it means |
+| --- | --- |
+| **Not working** | it does not work, the data prove it, and nobody can have wanted it. This is also among the repairs |
+| **Worth a look** | something changed, or is odd. You may know why: then press *Ignore* |
+| *Show the data* | the evidence, in a chart |
+| *Open the device* | its page in Home Assistant |
+| *Ignore* | you do not hear about it any more, unless it gets worse, or it is solved and happens again after a week. *Undo* and *Stop ignoring* are there for second thoughts |
+| **The last 7 days of your home** | a line for every device, a mark for everything it did. Green: another device noticed. Grey: nothing could tell. Red: it should have been noticed, and was not |
+| Pick a device | the others that noticed it light up, with a line for every time that they did. Below it there is what each one says, and when you would know if it broke today |
+| **One more sensor** | the few that would change something, and how much |
+| **Everything else** | what is good to know, and what was checked and is fine |
+| *Check now* | a new diagnosis without waiting for the night. It never switches anything on or off |
+
+[What each check says, and when](checks.md)
 
 ## Settings
 
 *Settings → Devices & services → Says Who → Configure.*
 
-| | | |
+| Setting | Default | What it does |
 | --- | --- | --- |
 | **History to read** | 30 days | from 7 to 90. It cannot go back further than your recorder does |
 | **Every night at** | 03:40 | when the home sleeps |
-| **Show what it finds among the repairs** | yes | the page and the sensors work also without |
+| **Show what does not work among the repairs** | yes | the page and the sensors work also without |
 
 What it adds to Home Assistant:
 
-| | |
+| Entity | What it says or does |
 | --- | --- |
-| `sensor.says_who_broken` | how many findings are faults. The attribute `devices` has their names |
-| `sensor.says_who_to_check` | how many deserve a look, with the same attribute |
-| `sensor.says_who_with_a_witness` | how many devices somebody has seen working. Attributes: `devices` (all of them) and `known_within_a_week` |
-| `sensor.says_who_last_diagnosis` | when |
-| the button *Ask now*, or the action `says_who.run` | a new diagnosis without waiting for the night |
+| `sensor.says_who_not_working` | how many devices do not work. The attribute `devices` has their names |
+| `sensor.says_who_worth_a_look` | how many deserve a look, with the same attribute |
+| `sensor.says_who_confirmed` | how many devices another one has seen working. Attributes: `devices` (all of them) and `known_within_a_week` |
+| `sensor.says_who_last_check` | when |
+| the button *Check now*, or the action `says_who.run` | a new diagnosis without waiting for the night |
+
+They say the same numbers as the page, and what you ignore is not counted. If you installed a version before 0.2.0 your sensors keep their old ids.
 
 ## Keep more history
 
@@ -77,14 +97,14 @@ In order of how much they usually change:
 
 ## Tell me when something breaks
 
-What it finds is already among the repairs. If you also want a message on your phone, change `notify.notify` to your own and copy this:
+What does not work is already among the repairs. If you also want a message on your phone, change `notify.notify` to your own and copy this:
 
 ```yaml
 automation:
   - alias: Tell me what broke
     triggers:
       - trigger: state
-        entity_id: sensor.says_who_broken
+        entity_id: sensor.says_who_not_working
         not_from: ["unknown", "unavailable"]
         not_to: ["unknown", "unavailable"]
     conditions: "{{ trigger.to_state.state | int > trigger.from_state.state | int }}"
@@ -92,7 +112,7 @@ automation:
       - action: notify.notify
         data:
           title: Something broke
-          message: "{{ state_attr('sensor.says_who_broken', 'devices') | join(', ') }}"
+          message: "{{ state_attr('sensor.says_who_not_working', 'devices') | join(', ') }}"
 ```
 
 ## From the command line
@@ -115,7 +135,7 @@ python says_who.py home.says
 
 `home.says` holds the names and the history of your devices. Keep it for yourself.
 
-| | |
+| Option | What it does |
 | --- | --- |
 | `--days 30` | how much history to read |
 | `--out says-who.html` | where to write the page |
@@ -125,13 +145,13 @@ python says_who.py home.says
 
 **"No diagnosis this time" in the log.** The rest of the line says why. The next night it tries again, and nothing else in Home Assistant is affected.
 
-**It says nothing about a device.** Look for it in the table *Every device*. If it is not there, Home Assistant does not record it, or it is something with nothing to prove: a router, a remote, a phone. What you take out of the recorder leaves the table too: it is not broken, it is only no longer written down.
+**It says nothing about a device.** Look for it in *The last 7 days of your home*. If it is not there, Home Assistant does not record it, or it is something with nothing to prove: a router, a remote, a phone. What you take out of the recorder leaves the table too: it is not broken, it is only no longer written down.
 
 **A sensor is ignored.** It needs the right device class: `power` in W or kW, `illuminance` in lx, `motion` or `occupancy`, `temperature`, `voltage`, `water`. You can set the class of a sensor from its settings, or with *Customize*.
 
-**It is wrong.** This is the most useful thing you can tell us. [Open an issue](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml) and attach the diagnostics (*Settings → Devices & services → Says Who → the three dots → Download diagnostics*): they hold numbers and codes, no names of rooms, devices or entities.
+**It is wrong.** Press *Ignore*, and then tell us: it is the most useful thing that you can do for the others. [Open an issue](https://github.com/minimalistikz-FF/says-who/issues/new?template=what-it-found.yml) and attach the diagnostics (*Settings → Devices & services → Says Who → the three dots → Download diagnostics*): they hold numbers and codes, no names of rooms, devices or entities.
 
-**A picture for a post.** At the end of the page, *Save a picture without names* makes one with only the numbers.
+**A picture for a post.** At the end of the page, *Save a picture without names* makes one with the week of your home, without names, rooms or dates.
 
 ## Update and remove
 
